@@ -58,6 +58,10 @@ class OllamaClient:
         if not text:
             return ""
         cleaned = _THINK_REGEX.sub("", text).strip()
+        # Qwen3:4b bazı Ollama sürümlerinde açılış etiketini gizleyip kapanışı bırakır.
+        if "</think>" in cleaned.lower():
+            end = cleaned.lower().rfind("</think>")
+            cleaned = cleaned[end + len("</think>"):].strip()
         # Kapanmamış <think> varsa onu da temizle
         if "<think>" in cleaned.lower():
             idx = cleaned.lower().find("<think>")
@@ -115,6 +119,9 @@ class OllamaClient:
             "options": {
                 "temperature": 0.0,
                 "seed": self.seed,
+                # Qwen3:4b bazen düşünce bloğunu cevapla aynı metinde döndürür.
+                # Kapanış ve kısa rapor için sınırlı ama yeterli alan bırakılır.
+                "num_predict": 3072,
             },
             "think": False,
         }
@@ -137,6 +144,11 @@ class OllamaClient:
             raise OllamaClientError(f"Model yanıtı alınırken hata: {exc}") from exc
 
         duration = time.perf_counter() - t0
+
+        if data.get("done_reason") == "length":
+            raise OllamaClientError(
+                "Model yanıt sınırına ulaştı ve rapor tamamlanmadı. Daha kısa içerik veya farklı bir model deneyin."
+            )
 
         message = data.get("message", {})
         raw_content = message.get("content", "")

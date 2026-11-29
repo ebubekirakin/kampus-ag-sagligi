@@ -118,6 +118,7 @@ class TestLLMPromptBuilder:
         assert "SİMÜLE" in sys_prompt
         assert "incelenmesi önerilir" in sys_prompt
         assert "Genel durum" in sys_prompt
+        assert "İç muhakemeni" in sys_prompt
 
 
 class TestReportVerification:
@@ -197,6 +198,10 @@ class TestOllamaClientMocked:
         assert cleaned == "Bu da asıl rapordur."
         assert "<think>" not in cleaned
 
+    def test_clean_thinking_handles_missing_open_tag(self):
+        raw = "Modelin iç muhakemesi...</think>Yalnızca nihai yanıt."
+        assert OllamaClient.clean_thinking(raw) == "Yalnızca nihai yanıt."
+
     def test_ollama_not_running_raises_friendly_error(self):
         client = OllamaClient()
         with patch("llm.ollama_client.httpx.Client") as client_class:
@@ -229,9 +234,19 @@ class TestOllamaClientMocked:
         assert args[0] == "http://127.0.0.1:11434/api/chat"
         assert kwargs["json"]["stream"] is False
         assert kwargs["json"]["think"] is False
-        assert kwargs["json"]["options"] == {"temperature": 0.0, "seed": 42}
+        assert kwargs["json"]["options"] == {"temperature": 0.0, "seed": 42, "num_predict": 3072}
         assert "tools" not in kwargs["json"]
         assert result["response"] == "Rapor"
+
+    def test_truncated_model_response_is_rejected(self):
+        client = OllamaClient()
+        response = MagicMock(status_code=200)
+        response.json.return_value = {"message": {"content": "yarım"}, "done_reason": "length"}
+        with patch.object(client, "check_health_and_model"):
+            with patch("llm.ollama_client.httpx.Client") as client_class:
+                client_class.return_value.__enter__.return_value.post.return_value = response
+                with pytest.raises(OllamaClientError, match="rapor tamamlanmadı"):
+                    client.generate("system", "user")
 
 
 class TestInjectionSafety:
