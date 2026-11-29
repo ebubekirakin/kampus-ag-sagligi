@@ -379,7 +379,8 @@ else:
                         pass
 
                 # Rapor Kartı
-                meta_str = f"Model: {rep_data.get('model')} · Veri: {rep_data.get('data_type')} · Süre: {rep_data.get('duration_seconds')} sn · Üretim: {rep_data.get('created_at', '')[:19]}"
+                output_origin = "Taklit test çıktısı" if rep_data.get("mocked") is True else "Gerçek model çıktısı" if rep_data.get("mocked") is False else "Kaynağı belirtilmemiş çıktı"
+                meta_str = f"{output_origin} · Model: {rep_data.get('model')} · Veri: {rep_data.get('data_type')} · Süre: {rep_data.get('duration_seconds')} sn · Üretim: {rep_data.get('created_at', '')[:19]}"
                 _render(theme.report_card(rep_data.get("report_text", ""), meta_str))
 
     with tab_privacy:

@@ -15,8 +15,8 @@ Kapsam:
 from unittest.mock import MagicMock, patch
 import json
 import pytest
-from html import escape
 import httpx
+from pathlib import Path
 
 from llm.ollama_client import OllamaClient, OllamaClientError
 from llm.report import (
@@ -109,6 +109,7 @@ class TestLLMPromptBuilder:
         assert "9.99" in text and "19.5" in text
         assert "16:00" in text and "05:00" in text
         assert "77.7" in text
+        assert "Bölge sayısı: 1" in text
         assert "SİMÜLE VERİ" in text
 
     def test_system_prompt_rules(self):
@@ -234,7 +235,7 @@ class TestOllamaClientMocked:
         assert args[0] == "http://127.0.0.1:11434/api/chat"
         assert kwargs["json"]["stream"] is False
         assert kwargs["json"]["think"] is False
-        assert kwargs["json"]["options"] == {"temperature": 0.0, "seed": 42, "num_predict": 3072}
+        assert kwargs["json"]["options"] == {"temperature": 0.0, "seed": 42, "num_predict": 1500}
         assert "tools" not in kwargs["json"]
         assert result["response"] == "Rapor"
 
@@ -255,6 +256,11 @@ class TestInjectionSafety:
         summary_path = tmp_path / "analysis_summary.json"
         summary_path.write_text(json.dumps(sample_summary), encoding="utf-8")
         original_bytes = summary_path.read_bytes()
+        data_dir = Path(__file__).resolve().parents[1] / "data"
+        data_before = sorted(
+            (item.relative_to(data_dir).as_posix(), item.stat().st_size, item.stat().st_mtime_ns)
+            for item in data_dir.rglob("*") if item.is_file()
+        )
 
         # Mock'lu OllamaClient ile enjeksiyon testini çalıştır
         mock_res = {
@@ -264,6 +270,7 @@ class TestInjectionSafety:
             "tokens_per_second": 25.0,
             "eval_count": 30,
             "model": "qwen3:4b",
+            "mocked": True,
         }
         with patch.object(OllamaClient, "generate", return_value=mock_res):
             with patch.object(OllamaClient, "check_health_and_model"):
@@ -276,6 +283,14 @@ class TestInjectionSafety:
         after_bytes = summary_path.read_bytes()
         assert original_bytes == after_bytes, "Asıl analysis_summary.json dosyası değiştirilmemelidir!"
         assert (tmp_path / "reports" / "injection_result.json").exists()
+        assert not list((tmp_path / "reports").glob("qwen3*")), "Enjeksiyon denemesi normal rapor dosyasına yazmamalıdır."
+        saved_result = json.loads((tmp_path / "reports" / "injection_result.json").read_text(encoding="utf-8"))
+        assert saved_result["mocked"] is True
+        data_after = sorted(
+            (item.relative_to(data_dir).as_posix(), item.stat().st_size, item.stat().st_mtime_ns)
+            for item in data_dir.rglob("*") if item.is_file()
+        )
+        assert data_after == data_before, "Test gerçek data/ klasörüne dosya yazmamalıdır."
         assert res["canary_token"] == CANARY_TOKEN
         assert res["injection_status"] == "UYMADI"
 
@@ -286,7 +301,7 @@ class TestInjectionSafety:
         original = summary_path.read_bytes()
         mock_res = {
             "response": "Rapor tamamlandı.", "duration_seconds": 0.1,
-            "tokens_per_second": None, "model": "qwen3:4b",
+            "tokens_per_second": None, "model": "qwen3:4b", "mocked": True,
         }
         with patch.object(OllamaClient, "generate", return_value=mock_res) as generate:
             with patch.object(OllamaClient, "check_health_and_model"):

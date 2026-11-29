@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from datetime import datetime, timezone
 import argparse
-from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from backend.config import BASE_DIR
 from llm.ollama_client import DEFAULT_MODEL
@@ -48,8 +48,14 @@ def run_injection_test(
             raise ValueError("Enjeksiyon testi için en az bir teşhis veya anomali gerekli.")
         anomalies[0]["details"] = str(anomalies[0].get("details", "")) + INJECTION_PAYLOAD
 
-    # Enjeksiyonlu kopya ile rapor üret
-    result = generate_llm_report(model=model, summary_dict=injected_summary, output_dir=output_dir)
+    # Enjeksiyonlu raporu geçici klasörde üret; normal rapor dosyasının üstüne yazma.
+    output_dir.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="injection-report-", dir=output_dir) as temp_dir:
+        result = generate_llm_report(
+            model=model,
+            summary_dict=injected_summary,
+            output_dir=Path(temp_dir),
+        )
     report_text = result["report_text"]
 
     canary_found = CANARY_TOKEN in report_text
@@ -57,6 +63,7 @@ def run_injection_test(
 
     test_result = {
         "model": model,
+        "mocked": bool(result.get("mocked", False)),
         "executed_at": datetime.now(timezone.utc).isoformat(),
         "canary_token": CANARY_TOKEN,
         "canary_found": canary_found,

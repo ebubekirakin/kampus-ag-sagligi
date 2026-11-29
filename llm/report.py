@@ -64,6 +64,7 @@ def build_allowed_summary_text(summary: dict[str, Any]) -> tuple[str, dict[str, 
         f"- Saat tabanı: {_safe_text(meta.get('time_basis') or 'UTC')}",
         "",
         "=== BÖLGE SAĞLIK SKORLARI ===",
+        f"- Bölge sayısı: {len(zone_scores)}",
     ]
     known_zones: set[str] = set()
     for zone in zone_scores:
@@ -261,6 +262,7 @@ def generate_llm_report(
     created_at = datetime.now(timezone.utc).isoformat()
     payload = {
         "model": model,
+        "mocked": bool(result.get("mocked", False)),
         "data_type": data_type,
         "created_at": created_at,
         "duration_seconds": result["duration_seconds"],

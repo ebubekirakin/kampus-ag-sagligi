@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 import httpx
 
 OLLAMA_BASE_URL = "http://127.0.0.1:11434"
-DEFAULT_MODEL = "qwen3:4b"
+DEFAULT_MODEL = "qwen3:4b-instruct-2507-q4_K_M"
 TIMEOUT_SECONDS = 300.0
 FIXED_SEED = 42
 
@@ -119,9 +119,8 @@ class OllamaClient:
             "options": {
                 "temperature": 0.0,
                 "seed": self.seed,
-                # Qwen3:4b bazen düşünce bloğunu cevapla aynı metinde döndürür.
-                # Kapanış ve kısa rapor için sınırlı ama yeterli alan bırakılır.
-                "num_predict": 3072,
+                # İstenen üst sınır, yanıtın aşırı uzamasını önler.
+                "num_predict": 1500,
             },
             "think": False,
         }
@@ -169,4 +168,5 @@ class OllamaClient:
             "tokens_per_second": tps,
             "eval_count": eval_count,
             "model": self.model,
+            "mocked": False,
         }
