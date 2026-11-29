@@ -326,3 +326,31 @@ def note_box(text: str, kind: str = "info") -> str:
     safe_kind = kind if kind in {"info", "warning", "error", "success"} else "info"
     icon = {"info": "ℹ", "warning": "⚠", "error": "!", "success": "✓"}[safe_kind]
     return f'<aside class="np-note {safe_kind}">{icon} {escape(str(text))}</aside>'
+
+
+def validation_badge(label: str, status: str, details: str = "") -> str:
+    """Doğrulama kontrolleri için temalı durum rozeti ve detay metni üretir."""
+    is_ok = status.strip().upper() == "GEÇTİ"
+    token = "good" if is_ok else "bad"
+    badge_text = "GEÇTİ" if is_ok else "KALDI"
+    det_html = f'<span class="np-card-sub" style="margin-left:0.5rem;">{escape(str(details))}</span>' if details else ""
+    return (
+        f'<div style="display:flex; align-items:center; margin:0.4rem 0;">'
+        f'<span style="min-width:130px; font-weight:600;">{escape(str(label))}:</span>'
+        f'<span class="np-status" style="--status-color:var(--{token})">{badge_text}</span>'
+        f'{det_html}</div>'
+    )
+
+
+def report_card(report_text: str, meta_info: str = "") -> str:
+    """Yapay zeka tarafından üretilen rapor metnini güvenli, kaçışlanmış kart içinde sunar."""
+    # Metin satırlarını koru ama XSS'e karşı tamamen kaçışla
+    safe_text = escape(str(report_text)).replace("\n", "<br/>")
+    meta_html = f'<p class="np-card-sub" style="margin-bottom:1rem; border-bottom:1px solid var(--border); padding-bottom:0.5rem;">{escape(str(meta_info))}</p>' if meta_info else ""
+    return (
+        f'<article class="np-card" style="--status-color:var(--primary); line-height:1.6; margin-top:1rem;">'
+        f'{meta_html}'
+        f'<div style="white-space: pre-wrap; font-family:inherit;">{safe_text}</div>'
+        f'</article>'
+    )
+

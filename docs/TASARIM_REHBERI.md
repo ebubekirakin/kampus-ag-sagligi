@@ -21,7 +21,9 @@ etiketi de kullanılır.
 - `issue_card`: takma adlı erişim noktalarıyla sorun kartı.
 - `insight_ribbon`: kodun mevcut analiz sonuçlarından ürettiği öne çıkanlar.
 - `section_title` ve `note_box`: ortak bölüm başlığı ve bilgi/uyarı kutuları.
+- `validation_badge` ve `report_card`: yapay zeka rapor metni ve doğrulama denetim rozetleri.
 - `inject_css`: tüm CSS kuralları, renk değişkenleri ve mobil düzen.
+
 
 ## Güvenlik ve erişilebilirlik kuralları
 

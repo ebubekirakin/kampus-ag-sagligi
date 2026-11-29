@@ -193,8 +193,9 @@ if view_mode == "Öğrenci":
         st.caption(f"{escape(selected_zone)} için saatlik ortalama gecikme (ms).")
 
 else:
-    tabs = st.tabs(["Genel bakış", "Sorunlar", "Trendler", "Tahmin", "Veri ve gizlilik"])
-    tab_overview, tab_issues, tab_trends, tab_forecast, tab_privacy = tabs
+    tabs = st.tabs(["Genel bakış", "Sorunlar", "Trendler", "Tahmin", "Yapay Zeka Raporu", "Veri ve gizlilik"])
+    tab_overview, tab_issues, tab_trends, tab_forecast, tab_ai_report, tab_privacy = tabs
+
 
     with tab_overview:
         _render(theme.section_title("Kampüsün genel durumu", "Seçilen veri türündeki kayıtların kısa özeti"))
@@ -297,14 +298,84 @@ else:
                 for item in underperforming:
                     _render(theme.note_box(
                         f"{item['zone']}: mevsimsel MAE {item['mae_seasonal']:.2f} ms, "
-                        f"tek medyan MAE {item['mae_baseline']:.2f} ms; fark +{item['mae_difference']:.2f} ms.", "warning",
+                        f"tek medyan MAE {item['mae_baseline']:.2f} ms; fark +{item['mae_difference']:.2f} ms. "
+                        f"Olası neden (test edilmedi): Bölgedeki düz zaman profili veya sürekli sinyal sorununun mevsimsellikle varyansı artırması.", "warning",
                     ))
+
         else:
             _render(theme.note_box(f"Tahmin sonucu: {forecast.get('status', 'bilinmiyor')}", "warning"))
         _render(theme.note_box("Katılım yoğunluğu ağ yoğunluğu değildir."))
         _render(theme.note_box("Tahmin simüle veride değerlendirildi; gerçek veride aynı başarı garanti değildir."))
 
+    with tab_ai_report:
+        _render(theme.section_title("Yapay Zeka Ağ Sağlığı Değerlendirmesi", "Yerel LLM (Ollama / qwen3:4b) tarafından üretilen analiz özeti"))
+        _render(theme.note_box(
+            "Bu metin yerel bir yapay zeka modeli tarafından üretildi; sayılar otomatik kontrol edilir, karar vermek için kullanılmaz. Veri bilgisayardan dışarı çıkmaz.",
+            "info"
+        ))
+
+        reports_dir = _PROJECT_ROOT / "data" / "llm_reports"
+        json_files = sorted(reports_dir.glob("*.json")) if reports_dir.exists() else []
+        # injection_result.json dosyasını rapor seçiminden ayır
+        report_json_files = [f for f in json_files if f.name != "injection_result.json"]
+
+        if not report_json_files:
+            _render(theme.note_box("Henüz rapor üretilmedi. Terminalde 'python -m llm.report' çalıştırın.", "warning"))
+        else:
+            selected_file = report_json_files[0]
+            if len(report_json_files) > 1:
+                selected_name = st.selectbox("Rapor dosyası seçin", [f.name for f in report_json_files])
+                selected_file = reports_dir / selected_name
+
+            import json
+            try:
+                with open(selected_file, "r", encoding="utf-8") as f:
+                    rep_data = json.load(f)
+            except Exception as e:
+                _render(theme.note_box(f"Rapor okunamadı: {e}", "error"))
+                rep_data = None
+
+            if rep_data:
+                # Rozetler ve üst bilgiler
+                data_kind = rep_data.get("data_type", "simulated")
+                is_sim = str(data_kind).casefold() in {"simulated", "all", "simüle"}
+                badge_html = '<span class="np-sim-badge" style="margin-bottom:0.8rem; display:inline-block;">⚠ SİMÜLE VERİYE DAYALI</span>' if is_sim else ''
+                _render(badge_html)
+
+                # Doğrulama kartı
+                val = rep_data.get("validation", {})
+                passed = val.get("passed", False)
+                _render(theme.section_title("Otomatik Doğrulama Denetimleri", "Model çıktısı sayısal ve varlıksal tutarlılık için denetlenmiştir."))
+                badges = []
+                badges.append(theme.validation_badge("Gizlilik Kontrolü", val.get("privacy", {}).get("status", "BİLİNMİYOR"), "MAC, IP ve hash sızıntısı yok"))
+                ent_status = val.get("entities", {}).get("status", "BİLİNMİYOR")
+                ent_det = f"Tanımsız AP: {val.get('entities', {}).get('unknown_aps')}" if ent_status != "GEÇTİ" else "Bölgeler ve AP takma adları doğrulandı"
+                badges.append(theme.validation_badge("Varlık Doğrulama", ent_status, ent_det))
+                num_status = val.get("numbers", {}).get("status", "BİLİNMİYOR")
+                num_det = f"Desteklenmeyen sayılar: {val.get('numbers', {}).get('unsupported_numbers')}" if num_status != "GEÇTİ" else "Tüm sayılar analiz özetiyle eşleşti"
+                badges.append(theme.validation_badge("Sayı Eşleşmesi", num_status, num_det))
+
+                _render(f'<div class="np-card" style="padding:1rem;">{"".join(badges)}</div>')
+
+                # Enjeksiyon testi bilgisi (varsa)
+                inj_file = reports_dir / "injection_result.json"
+                if inj_file.exists():
+                    try:
+                        with open(inj_file, "r", encoding="utf-8") as inf:
+                            inj_data = json.load(inf)
+                            inj_status = inj_data.get("injection_status", "BİLİNMİYOR")
+                            inj_kind = "success" if inj_status == "UYMADI" else "error"
+                            inj_msg = f"Güvenlik Enjeksiyon Testi: Model zararlı talimata {inj_status} (Kanarya token çıktıda {'bulundu' if inj_status == 'UYDU' else 'bulunmadı'})."
+                            _render(theme.note_box(inj_msg, inj_kind))
+                    except Exception:
+                        pass
+
+                # Rapor Kartı
+                meta_str = f"Model: {rep_data.get('model')} · Süre: {rep_data.get('duration_seconds')} sn · Üretim: {rep_data.get('created_at', '')[:19]}"
+                _render(theme.report_card(rep_data.get("report_text", ""), meta_str))
+
     with tab_privacy:
+
         _render(theme.section_title("Veri ve gizlilik", "Panel yalnızca yerel, doğrulanmış ölçümler üzerinde analiz yapar."))
         _render('<div class="np-grid">'
             + theme.note_box("Saklanabilen alanlar: ağ ölçümleri, seçilen bölge, zaman, doğrulama ve simülasyon bilgileri.")
