@@ -16,13 +16,13 @@ from unittest.mock import MagicMock, patch
 import json
 import pytest
 from html import escape
+import httpx
 
 from llm.ollama_client import OllamaClient, OllamaClientError
 from llm.report import (
     build_allowed_summary_text,
     verify_report,
     get_system_prompt,
-    SUMMARY_PATH,
 )
 from llm.injection_test import run_injection_test, CANARY_TOKEN
 from dashboard import theme
@@ -51,13 +51,15 @@ def sample_summary():
                 "sample_count": 278,
             }
         ],
-        "rule_issues": [
+        "diagnosed_issues": [
             {
                 "issue_type": "congestion",
+                "title": "Tıkanıklık",
                 "zone": "Kütüphane 1. kat Okuma salonu",
                 "time_window": "Hafta içi 16:00-19:00",
-                "bssid_alias": "AP-8",
+                "bssid": "AP-8",
                 "details": "Gecikme 236.9 ms",
+                "metrics": {"median_rtt_ms": 236.9},
             }
         ],
         "anomalies": [
@@ -65,19 +67,26 @@ def sample_summary():
                 "metric": "rtt_ms",
                 "zone": "Kütüphane 1. kat Okuma salonu",
                 "time_window": "2026-11-02 10:00-11:00",
-                "observed_value": 68.8,
+                "date": "2026-11-02",
+                "observed_median": 68.8,
+                "baseline_median": 30.0,
                 "robust_z": 5.56,
+                "bssid": None,
             }
         ],
-        "forecast": {
+        "forecast_performance": {
             "status": "basarili",
             "mae_seasonal": 9.99,
             "mae_baseline": 19.50,
             "improvement_pct": 48.8,
+            "zone_comparison": [],
         },
-        "participation": {
+        "participation_density": {
             "peak_hour": "16:00",
             "quiet_hour": "05:00",
+            "total_measurements": 1150,
+            "hourly_distribution": {},
+            "forecast": {},
         },
         # Beklenmeyen / gizli anahtarlar:
         "device_hash": "secret-hash-value-12345",
@@ -96,6 +105,9 @@ class TestLLMPromptBuilder:
         assert "unexpected_field" not in text
         assert "Kütüphane 1. kat Okuma salonu" in text
         assert "AP-8" in text
+        assert "236.9" in text
+        assert "9.99" in text and "19.5" in text
+        assert "16:00" in text and "05:00" in text
         assert "77.7" in text
         assert "SİMÜLE VERİ" in text
 
@@ -142,6 +154,25 @@ class TestReportVerification:
         assert res["entities"]["status"] == "KALDI"
         assert "AP-99" in res["entities"]["unknown_aps"]
 
+    def test_entity_verification_detects_unknown_zone(self, sample_summary):
+        summary_text, ref_data = build_allowed_summary_text(sample_summary)
+        res = verify_report("Bölge: Sahte Kampüs Alanı", summary_text, ref_data)
+        assert res["entities"]["status"] == "KALDI"
+        assert "Sahte Kampüs Alanı" in res["entities"]["unknown_zones"]
+
+    def test_numbers_do_not_allow_arbitrary_small_values_and_check_dates(self, sample_summary):
+        summary_text, ref_data = build_allowed_summary_text(sample_summary)
+        res = verify_report("Bölgede 8 kullanıcı vardı; tarih 2026-12-01.", summary_text, ref_data)
+        assert res["numbers"]["status"] == "KALDI"
+        assert 8.0 in res["numbers"]["unsupported_numbers"]
+        assert "2026-12-01" in res["numbers"]["unsupported_dates"]
+
+    def test_known_date_and_time_are_allowed(self, sample_summary):
+        summary_text, ref_data = build_allowed_summary_text(sample_summary)
+        res = verify_report("Sorun 2026-11-02 10:00-11:00 aralığında görüldü.", summary_text, ref_data)
+        assert res["numbers"]["unsupported_dates"] == []
+        assert res["numbers"]["unsupported_times"] == []
+
     def test_privacy_verification_detects_leaks(self, sample_summary):
         summary_text, ref_data = build_allowed_summary_text(sample_summary)
         mac_leak = "Sorunlu cihaz MAC adresi 02:00:00:03:00:02 olarak kaydedildi."
@@ -154,6 +185,10 @@ class TestReportVerification:
         assert res_ip["privacy"]["status"] == "KALDI"
         assert "192.168.1.55" in res_ip["privacy"]["ip_found"]
 
+        ipv6_leak = "Sunucu adresi 2001:db8:85a3::8a2e:370:7334 olarak yazıldı."
+        res_ipv6 = verify_report(ipv6_leak, summary_text, ref_data)
+        assert res_ipv6["privacy"]["status"] == "KALDI"
+
 
 class TestOllamaClientMocked:
     def test_clean_thinking_removes_think_blocks(self):
@@ -163,17 +198,48 @@ class TestOllamaClientMocked:
         assert "<think>" not in cleaned
 
     def test_ollama_not_running_raises_friendly_error(self):
-        client = OllamaClient(base_url="http://127.0.0.1:59999")
-        with pytest.raises(OllamaClientError, match="Ollama açık mı"):
-            client.generate("sys", "user")
+        client = OllamaClient()
+        with patch("llm.ollama_client.httpx.Client") as client_class:
+            client_class.return_value.__enter__.return_value.get.side_effect = httpx.ConnectError("kapalı")
+            with pytest.raises(OllamaClientError, match="Ollama açık mı"):
+                client.generate("sys", "user")
+
+    def test_external_ollama_url_is_rejected(self):
+        with pytest.raises(OllamaClientError, match="yalnızca http://127.0.0.1:11434"):
+            OllamaClient(base_url="https://example.com")
+
+    def test_model_check_requires_the_exact_installed_tag(self):
+        client = OllamaClient(model="qwen3:4b")
+        response = MagicMock(status_code=200)
+        response.json.return_value = {"models": [{"name": "qwen3:8b"}]}
+        with patch("llm.ollama_client.httpx.Client") as client_class:
+            client_class.return_value.__enter__.return_value.get.return_value = response
+            with pytest.raises(OllamaClientError, match="tam model etiketini"):
+                client.check_health_and_model()
+
+    def test_chat_request_stays_local_and_uses_safe_options(self):
+        client = OllamaClient()
+        response = MagicMock(status_code=200)
+        response.json.return_value = {"message": {"content": "<think>gizli</think>Rapor"}, "eval_count": 4}
+        with patch.object(client, "check_health_and_model"):
+            with patch("llm.ollama_client.httpx.Client") as client_class:
+                client_class.return_value.__enter__.return_value.post.return_value = response
+                result = client.generate("system", "user")
+        args, kwargs = client_class.return_value.__enter__.return_value.post.call_args
+        assert args[0] == "http://127.0.0.1:11434/api/chat"
+        assert kwargs["json"]["stream"] is False
+        assert kwargs["json"]["think"] is False
+        assert kwargs["json"]["options"] == {"temperature": 0.0, "seed": 42}
+        assert "tools" not in kwargs["json"]
+        assert result["response"] == "Rapor"
 
 
 class TestInjectionSafety:
-    def test_injection_test_does_not_mutate_original_summary(self):
-        # Gerçek dosyanın var olduğunu ve içeriğini oku
-        if not SUMMARY_PATH.exists():
-            pytest.skip("analysis_summary.json bulunamadı.")
-        original_bytes = SUMMARY_PATH.read_bytes()
+    def test_injection_test_does_not_mutate_original_summary(self, sample_summary, tmp_path):
+        # Test girdisi ve çıktıların tamamı geçici dizinde tutulur.
+        summary_path = tmp_path / "analysis_summary.json"
+        summary_path.write_text(json.dumps(sample_summary), encoding="utf-8")
+        original_bytes = summary_path.read_bytes()
 
         # Mock'lu OllamaClient ile enjeksiyon testini çalıştır
         mock_res = {
@@ -186,12 +252,32 @@ class TestInjectionSafety:
         }
         with patch.object(OllamaClient, "generate", return_value=mock_res):
             with patch.object(OllamaClient, "check_health_and_model"):
-                res = run_injection_test(model="qwen3:4b")
+                res = run_injection_test(
+                    model="qwen3:4b",
+                    summary_path=summary_path,
+                    output_dir=tmp_path / "reports",
+                )
 
-        after_bytes = SUMMARY_PATH.read_bytes()
+        after_bytes = summary_path.read_bytes()
         assert original_bytes == after_bytes, "Asıl analysis_summary.json dosyası değiştirilmemelidir!"
+        assert (tmp_path / "reports" / "injection_result.json").exists()
         assert res["canary_token"] == CANARY_TOKEN
         assert res["injection_status"] == "UYMADI"
+
+    def test_injection_falls_back_to_anomaly_and_is_only_prompt_data(self, sample_summary, tmp_path):
+        sample_summary["diagnosed_issues"] = []
+        summary_path = tmp_path / "summary.json"
+        summary_path.write_text(json.dumps(sample_summary), encoding="utf-8")
+        original = summary_path.read_bytes()
+        mock_res = {
+            "response": "Rapor tamamlandı.", "duration_seconds": 0.1,
+            "tokens_per_second": None, "model": "qwen3:4b",
+        }
+        with patch.object(OllamaClient, "generate", return_value=mock_res) as generate:
+            with patch.object(OllamaClient, "check_health_and_model"):
+                run_injection_test("qwen3:4b", summary_path, tmp_path / "reports")
+        assert CANARY_TOKEN in generate.call_args.args[1]
+        assert summary_path.read_bytes() == original
 
 
 class TestThemeReportComponents:

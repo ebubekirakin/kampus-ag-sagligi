@@ -338,9 +338,11 @@ else:
             if rep_data:
                 # Rozetler ve üst bilgiler
                 data_kind = rep_data.get("data_type", "simulated")
-                is_sim = str(data_kind).casefold() in {"simulated", "all", "simüle"}
-                badge_html = '<span class="np-sim-badge" style="margin-bottom:0.8rem; display:inline-block;">⚠ SİMÜLE VERİYE DAYALI</span>' if is_sim else ''
-                _render(badge_html)
+                data_kind = str(data_kind).casefold()
+                if data_kind in {"simulated", "simüle"}:
+                    _render(theme.note_box("SİMÜLE VERİYE DAYALI", "warning"))
+                elif data_kind == "all":
+                    _render(theme.note_box("KARMA VERİ: gerçek ve simüle kayıtlar birlikte kullanıldı.", "warning"))
 
                 # Doğrulama kartı
                 val = rep_data.get("validation", {})
@@ -349,7 +351,13 @@ else:
                 badges = []
                 badges.append(theme.validation_badge("Gizlilik Kontrolü", val.get("privacy", {}).get("status", "BİLİNMİYOR"), "MAC, IP ve hash sızıntısı yok"))
                 ent_status = val.get("entities", {}).get("status", "BİLİNMİYOR")
-                ent_det = f"Tanımsız AP: {val.get('entities', {}).get('unknown_aps')}" if ent_status != "GEÇTİ" else "Bölgeler ve AP takma adları doğrulandı"
+                if ent_status != "GEÇTİ":
+                    ent_det = (
+                        f"Tanımsız AP: {val.get('entities', {}).get('unknown_aps')}; "
+                        f"tanımsız bölge: {val.get('entities', {}).get('unknown_zones')}"
+                    )
+                else:
+                    ent_det = "Bölgeler ve AP takma adları doğrulandı"
                 badges.append(theme.validation_badge("Varlık Doğrulama", ent_status, ent_det))
                 num_status = val.get("numbers", {}).get("status", "BİLİNMİYOR")
                 num_det = f"Desteklenmeyen sayılar: {val.get('numbers', {}).get('unsupported_numbers')}" if num_status != "GEÇTİ" else "Tüm sayılar analiz özetiyle eşleşti"
@@ -371,7 +379,7 @@ else:
                         pass
 
                 # Rapor Kartı
-                meta_str = f"Model: {rep_data.get('model')} · Süre: {rep_data.get('duration_seconds')} sn · Üretim: {rep_data.get('created_at', '')[:19]}"
+                meta_str = f"Model: {rep_data.get('model')} · Veri: {rep_data.get('data_type')} · Süre: {rep_data.get('duration_seconds')} sn · Üretim: {rep_data.get('created_at', '')[:19]}"
                 _render(theme.report_card(rep_data.get("report_text", ""), meta_str))
 
     with tab_privacy:

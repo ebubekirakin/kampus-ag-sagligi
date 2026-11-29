@@ -11,6 +11,7 @@ Süre ve token/saniye metriklerini ölçer.
 import re
 import time
 from typing import Any
+from urllib.parse import urlsplit
 import httpx
 
 OLLAMA_BASE_URL = "http://127.0.0.1:11434"
@@ -36,7 +37,17 @@ class OllamaClient:
         timeout: float = TIMEOUT_SECONDS,
         seed: int = FIXED_SEED,
     ):
-        self.base_url = base_url.rstrip("/")
+        parsed_url = urlsplit(base_url)
+        if (
+            parsed_url.scheme != "http"
+            or parsed_url.hostname != "127.0.0.1"
+            or parsed_url.port != 11434
+            or parsed_url.path not in {"", "/"}
+            or parsed_url.username is not None
+            or parsed_url.password is not None
+        ):
+            raise OllamaClientError("Ollama yalnızca http://127.0.0.1:11434 adresinde kullanılabilir.")
+        self.base_url = OLLAMA_BASE_URL
         self.model = model
         self.timeout = timeout
         self.seed = seed
@@ -73,12 +84,10 @@ class OllamaClient:
                 f"Ollama kontrolünde hata oluştu: {exc}. Ollama açık mı? 'ollama list' ile kontrol et."
             ) from exc
 
-        models = [m.get("name", "").split(":")[0] for m in data.get("models", [])]
-        model_names = [m.get("name", "") for m in data.get("models", [])]
-        target_base = self.model.split(":")[0]
-        if self.model not in model_names and target_base not in models:
+        model_names = {m.get("name", "") for m in data.get("models", [])}
+        if self.model not in model_names:
             raise OllamaClientError(
-                f"'{self.model}' modeli Ollama'da bulunamadı. Kurulu modeller: {model_names}. 'ollama list' ile kontrol et."
+                f"'{self.model}' modeli Ollama'da kurulu değil. 'ollama list' ile tam model etiketini kontrol et."
             )
 
     def generate(self, system_prompt: str, user_prompt: str) -> dict[str, Any]:
@@ -106,12 +115,9 @@ class OllamaClient:
             "options": {
                 "temperature": 0.0,
                 "seed": self.seed,
-                "num_gpu": 0,
             },
             "think": False,
         }
-
-
         url = f"{self.base_url}/api/chat"
         t0 = time.perf_counter()
 
