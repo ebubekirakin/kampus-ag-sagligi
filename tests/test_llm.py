@@ -326,3 +326,26 @@ class TestThemeReportComponents:
         assert "--status-color:var(--bad)" in badge_fail
         assert "GEÇTİ" in badge_ok
         assert "KALDI" in badge_fail
+
+    def test_dashboard_report_helpers_handle_missing_dir_and_mocked_origin(self, tmp_path):
+        from dashboard.helpers import format_llm_report_meta, list_saved_llm_reports
+
+        # Klasör yokken çökmeden boş liste döner
+        assert list_saved_llm_reports(tmp_path / "olmayan") == []
+
+        # injection_result.json hariç raporları listeler
+        reports_dir = tmp_path / "llm_reports"
+        reports_dir.mkdir()
+        (reports_dir / "injection_result.json").write_text("{}", encoding="utf-8")
+        (reports_dir / "qwen3_4b.json").write_text("{}", encoding="utf-8")
+        listed = list_saved_llm_reports(reports_dir)
+        assert [p.name for p in listed] == ["qwen3_4b.json"]
+
+        # mocked değerine göre gerçek/taklit etiketini üretir
+        real_meta = format_llm_report_meta({"model": "qwen3:4b", "mocked": False, "data_type": "simulated", "duration_seconds": 12.3, "created_at": "2026-11-29T14:23:22"})
+        mock_meta = format_llm_report_meta({"model": "qwen3:4b", "mocked": True})
+        unknown_meta = format_llm_report_meta({"model": "qwen3:4b"})
+        assert real_meta.startswith("Gerçek model çıktısı · Model: qwen3:4b")
+        assert mock_meta.startswith("Taklit test çıktısı")
+        assert unknown_meta.startswith("Kaynağı belirtilmemiş çıktı")
+

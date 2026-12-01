@@ -23,8 +23,10 @@ from dashboard.helpers import (
     build_hourly_day_matrix,
     find_best_spot,
     find_underperforming_forecast_zones,
+    format_llm_report_meta,
     get_record_counts,
     get_score_badge,
+    list_saved_llm_reports,
     prepare_masked_issues_and_anomalies,
 )
 
@@ -315,9 +317,7 @@ else:
         ))
 
         reports_dir = _PROJECT_ROOT / "data" / "llm_reports"
-        json_files = sorted(reports_dir.glob("*.json")) if reports_dir.exists() else []
-        # injection_result.json dosyasını rapor seçiminden ayır
-        report_json_files = [f for f in json_files if f.name != "injection_result.json"]
+        report_json_files = list_saved_llm_reports(reports_dir)
 
         if not report_json_files:
             _render(theme.note_box("Henüz rapor üretilmedi. Terminalde 'python -m llm.report' çalıştırın.", "warning"))
@@ -379,8 +379,7 @@ else:
                         pass
 
                 # Rapor Kartı
-                output_origin = "Taklit test çıktısı" if rep_data.get("mocked") is True else "Gerçek model çıktısı" if rep_data.get("mocked") is False else "Kaynağı belirtilmemiş çıktı"
-                meta_str = f"{output_origin} · Model: {rep_data.get('model')} · Veri: {rep_data.get('data_type')} · Süre: {rep_data.get('duration_seconds')} sn · Üretim: {rep_data.get('created_at', '')[:19]}"
+                meta_str = format_llm_report_meta(rep_data)
                 _render(theme.report_card(rep_data.get("report_text", ""), meta_str))
 
     with tab_privacy:

@@ -211,3 +211,30 @@ def prepare_masked_issues_and_anomalies(
     masked_issues = mask_issues_bssids(issues, alias_map)
     masked_anomalies = mask_issues_bssids(anomalies, alias_map)
     return masked_issues, masked_anomalies
+
+
+def list_saved_llm_reports(reports_dir: str | Path) -> list[Path]:
+    """Kayıtlı LLM rapor JSON dosyalarını enjeksiyon sonucundan ayırarak listeler."""
+    target = Path(reports_dir)
+    if not target.exists():
+        return []
+    return [f for f in sorted(target.glob("*.json")) if f.name != "injection_result.json"]
+
+
+def format_llm_report_meta(rep_data: dict[str, Any]) -> str:
+    """Rapor kartı üst bilgisini gerçek/taklit ayrımıyla biçimlendirir."""
+    mocked = rep_data.get("mocked")
+    output_origin = (
+        "Taklit test çıktısı"
+        if mocked is True
+        else "Gerçek model çıktısı"
+        if mocked is False
+        else "Kaynağı belirtilmemiş çıktı"
+    )
+    return (
+        f"{output_origin} · Model: {rep_data.get('model')} · "
+        f"Veri: {rep_data.get('data_type')} · "
+        f"Süre: {rep_data.get('duration_seconds')} sn · "
+        f"Üretim: {str(rep_data.get('created_at', ''))[:19]}"
+    )
+
