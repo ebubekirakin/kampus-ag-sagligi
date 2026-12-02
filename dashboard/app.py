@@ -68,6 +68,11 @@ def _campus_score(scores: list[dict]) -> float | None:
     return round(float(median(values)), 1) if values else None
 
 
+def _format_count(value: int) -> str:
+    """Arayüzde binlik ayıracı Türkçe yazımına göre gösterir."""
+    return f"{int(value):,}".replace(",", ".")
+
+
 def _insights(scores: list[dict], issues: list[dict], participation: dict, config: dict) -> list[str]:
     """Üst şerit cümlelerini yalnızca mevcut analiz sonuçlarından hazırlar."""
     lines = []
@@ -206,10 +211,10 @@ else:
         verified_pct = counts["verified"] / total * 100 if total else 0
         unverified_pct = counts["unverified"] / total * 100 if total else 0
         kpis = [
-            theme.kpi_card("Toplam ölçüm", f"{total:,}", "Seçilen veri türü"),
-            theme.kpi_card("Doğrulanmış", f"%{verified_pct:.1f}", f"{counts['verified']:,} kayıt"),
-            theme.kpi_card("Doğrulanmamış", f"%{unverified_pct:.1f}", f"{counts['unverified']:,} kayıt"),
-            theme.kpi_card("Simüle / gerçek", f"{counts['simulated']:,} / {counts['real']:,}", "Kayıt sayısı"),
+            theme.kpi_card("Toplam ölçüm", _format_count(total), "Seçilen veri türü"),
+            theme.kpi_card("Doğrulanmış", f"%{verified_pct:.1f}", f"{_format_count(counts['verified'])} kayıt"),
+            theme.kpi_card("Doğrulanmamış", f"%{unverified_pct:.1f}", f"{_format_count(counts['unverified'])} kayıt"),
+            theme.kpi_card("Simüle / gerçek", f"{_format_count(counts['simulated'])} / {_format_count(counts['real'])}", "Kayıt sayısı"),
             theme.kpi_card("İzlenen bölge", len(scores), "Yapılandırılmış kampüs alanları"),
         ]
         _render(f'<div class="np-grid">{"".join(kpis)}</div>')
@@ -310,7 +315,7 @@ else:
         _render(theme.note_box("Tahmin simüle veride değerlendirildi; gerçek veride aynı başarı garanti değildir."))
 
     with tab_ai_report:
-        _render(theme.section_title("Yapay Zeka Ağ Sağlığı Değerlendirmesi", "Yerel LLM (Ollama / qwen3:4b) tarafından üretilen analiz özeti"))
+        _render(theme.section_title("Yapay Zeka Ağ Sağlığı Değerlendirmesi", "Yerel Ollama modeli tarafından üretilen analiz özeti"))
         _render(theme.note_box(
             "Bu metin yerel bir yapay zeka modeli tarafından üretildi; sayılar otomatik kontrol edilir, karar vermek için kullanılmaz. Veri bilgisayardan dışarı çıkmaz.",
             "info"
@@ -342,7 +347,7 @@ else:
                 if data_kind in {"simulated", "simüle"}:
                     _render(theme.note_box("SİMÜLE VERİYE DAYALI", "warning"))
                 elif data_kind == "all":
-                    _render(theme.note_box("KARMA VERİ: gerçek ve simüle kayıtlar birlikte kullanıldı.", "warning"))
+                    _render(theme.note_box("TÜM VERİ TÜRLERİ seçilerek oluşturulan rapor.", "warning"))
 
                 # Doğrulama kartı
                 val = rep_data.get("validation", {})

@@ -158,9 +158,12 @@ def hero(
     config: dict | None = None,
 ) -> str:
     """Ürün başlığını, veri rozetini ve genel kampüs skorunu gösterir."""
+    normalized_data_label = str(data_label).strip().casefold()
     badge = ""
-    if data_label.casefold() in {"simulated", "all", "simüle", "tümü"}:
+    if normalized_data_label in {"simulated", "simüle"}:
         badge = '<span class="np-sim-badge">⚠ SİMÜLE VERİ</span>'
+    elif normalized_data_label in {"all", "tümü"}:
+        badge = '<span class="np-sim-badge">◈ TÜM VERİ TÜRLERİ</span>'
     safe_title = escape(title)
     safe_subtitle = escape(subtitle)
     return (
