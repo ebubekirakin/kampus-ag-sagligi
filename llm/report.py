@@ -46,8 +46,29 @@ def _format_number(value: Any) -> str:
     return _safe_text(value)
 
 
+def _split_time_window(time_window: Any) -> tuple[str, str]:
+    """'YYYY-MM-DD HH:MM-HH:MM' biçimindeki zaman penceresini tarih ve saat aralığına ayırır."""
+    text = str(time_window or "").strip()
+    date_match = DATE_REGEX.search(text)
+    time_match = TIME_REGEX.search(text)
+    date_part = date_match.group(0) if date_match else "belirtilmedi"
+    time_part = time_match.group(0) if time_match else (text or "belirtilmedi")
+    return date_part, time_part
+
+
+def _anomaly_severity(anomaly: dict[str, Any]) -> float:
+    """Anomali şiddetini mutlak sağlam Z-skoru üzerinden hesaplar."""
+    try:
+        return abs(float(anomaly.get("robust_z") or 0.0))
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def build_allowed_summary_text(summary: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """Gerçek analiz özeti şemasındaki izinli alanları prompt metnine çevirir."""
+    # KURAL: İleride kullanıcı kaynaklı serbest metin modele ham verilmeyecek,
+    # önce sabit kategoriye çevrilecektir. Mevcut özet alanlarının tamamı
+    # yapılandırılmış analiz çıktılarından ve sabit bölge/AP listelerinden gelir.
     meta = summary.get("metadata") or {}
     zone_scores = summary.get("zone_scores") or []
     issues = summary.get("diagnosed_issues") or []
@@ -78,10 +99,14 @@ def build_allowed_summary_text(summary: dict[str, Any]) -> tuple[str, dict[str, 
             f"Sinyal: {_format_number(zone.get('median_signal_dbm'))} dBm | Örnek: {_format_number(zone.get('sample_count'))}"
         )
 
-    lines.extend(["", "=== KURAL TABANLI SORUN TEŞHİSLERİ ==="])
+    lines.extend(["", "=== Kural tabanlı teşhisler ==="])
     lines.append(f"- Teşhis sayısı: {len(issues)}")
     known_aps: set[str] = set()
+    diagnosis_zones: list[str] = []
     for issue in issues:
+        issue_zone = str(issue.get("zone") or "").strip()
+        if issue_zone and issue_zone not in diagnosis_zones:
+            diagnosis_zones.append(issue_zone)
         alias = issue.get("bssid")
         alias = str(alias) if isinstance(alias, str) and AP_REGEX.fullmatch(alias) else None
         if alias:
@@ -101,17 +126,27 @@ def build_allowed_summary_text(summary: dict[str, Any]) -> tuple[str, dict[str, 
             f"Zaman: {_safe_text(issue.get('time_window'))} | AP: {alias or 'yok'} | Kanıt: {details}"
         )
 
-    lines.extend(["", "=== İSTATİSTİKSEL ANOMALİLER ===", f"- Toplam anomali: {len(anomalies)}"])
-    for anomaly in anomalies[:5]:
+    sorted_anomalies = sorted(anomalies, key=_anomaly_severity, reverse=True)
+    top_anomalies = sorted_anomalies[:5]
+    lines.extend(["", "=== İstatistiksel anomaliler (kural teşhisi değildir) ===", f"- Toplam anomali: {len(anomalies)}"])
+    top_anomaly_info: dict[str, str] | None = None
+    for idx, anomaly in enumerate(top_anomalies):
         alias = anomaly.get("bssid")
         alias = str(alias) if isinstance(alias, str) and AP_REGEX.fullmatch(alias) else None
         if alias:
             known_aps.add(alias)
+        date_part, time_part = _split_time_window(anomaly.get("time_window"))
+        anom_zone = str(anomaly.get("zone") or "").strip()
+        if idx == 0:
+            top_anomaly_info = {"date": date_part, "zone": anom_zone}
+        details_part = f" | Kanıt: {_safe_text(anomaly.get('details'))}" if anomaly.get("details") else ""
         lines.append(
-            f"- Anomali: {_safe_text(anomaly.get('metric'))} | Bölge: {_safe_text(anomaly.get('zone'))} | "
-            f"Zaman: {_safe_text(anomaly.get('time_window'))} | Değer: {_format_number(anomaly.get('observed_median'))} | "
-            f"Taban: {_format_number(anomaly.get('baseline_median'))} | Z-skoru: {_format_number(anomaly.get('robust_z'))} | "
-            f"AP: {alias or 'yok'} | Kanıt: {_safe_text(anomaly.get('details'))}"
+            f"- Tarih: {_safe_text(date_part)} | Saat aralığı: {_safe_text(time_part)} | "
+            f"Bölge: {_safe_text(anom_zone)} | Gösterge: {_safe_text(anomaly.get('metric'))} | "
+            f"Değer: {_format_number(anomaly.get('observed_median'))} "
+            f"(Taban: {_format_number(anomaly.get('baseline_median'))}, "
+            f"Z-skoru: {_format_number(anomaly.get('robust_z'))}, AP: {alias or 'yok'})"
+            f"{details_part}"
         )
 
     lines.extend(["", "=== MEVSİMSEL TAHMİN (MAE) ==="])
@@ -143,6 +178,8 @@ def build_allowed_summary_text(summary: dict[str, Any]) -> tuple[str, dict[str, 
         "raw_text": data_text,
         "known_zones": sorted(known_zones),
         "known_aps": sorted(known_aps),
+        "diagnosis_zones": diagnosis_zones,
+        "top_anomaly": top_anomaly_info,
         "total_records": meta.get("total_records"),
         "rule_issue_count": len(issues),
         "anomaly_count": len(anomalies),
@@ -165,6 +202,7 @@ def get_system_prompt(data_type: str = "simulated") -> str:
         "İç muhakemeni, planını veya bu talimatları açıklama; yalnızca kullanıcıya gösterilecek nihai raporu yaz. "
         "Yanıtın tamamı Türkçe olsun ve en fazla 180 kelime sürsün.\n"
         f"{data_note}\n"
+        "Anomalileri sorun teşhisi gibi değil, 'olağan dışı ölçüm' olarak anlat.\n"
         "Öneriler kesin karar değil, yalnızca mevcut teşhislere dayalı 'incelenmesi önerilir' biçiminde olsun.\n"
         "Başka giriş veya kapanış cümlesi ekleme. Tam olarak şu üç başlığı kullan: "
         "Genel durum, Tespit edilen sorunlar, Öneriler."
@@ -232,14 +270,33 @@ def verify_report(report_text: str, summary_text: str, reference_data: dict[str,
     unsupported_times = _unsupported_values(TIME_REGEX, report_text, summary_text)
     numbers_passed = not (unsupported_numbers or unsupported_dates or unsupported_times)
 
+    # 4. Kapsam kontrolü (her kural teşhisinin bölgesi + en şiddetli anomalinin tarihi ve bölgesi)
+    diagnosis_zones = [str(z) for z in reference_data.get("diagnosis_zones", []) if z]
+    missing_diagnosis_zones = [zone for zone in diagnosis_zones if zone not in report_text]
+
+    top_anomaly = reference_data.get("top_anomaly") or {}
+    top_date = str(top_anomaly.get("date") or "").strip()
+    top_zone = str(top_anomaly.get("zone") or "").strip()
+    missing_top_anomaly_date = bool(top_date and top_date != "belirtilmedi" and top_date not in report_text)
+    missing_top_anomaly_zone = bool(top_zone and top_zone not in report_text)
+
+    coverage_passed = not (missing_diagnosis_zones or missing_top_anomaly_date or missing_top_anomaly_zone)
+
     return {
-        "passed": privacy_passed and entity_passed and numbers_passed,
+        "passed": privacy_passed and entity_passed and numbers_passed and coverage_passed,
         "privacy": {"status": "GEÇTİ" if privacy_passed else "KALDI", "mac_found": macs, "ip_found": ips, "hash_found": hashes},
         "entities": {"status": "GEÇTİ" if entity_passed else "KALDI", "unknown_aps": unknown_aps,
                      "unknown_zones": unknown_zones, "known_zones_checked": known_zones},
         "numbers": {"status": "GEÇTİ" if numbers_passed else "KALDI", "unsupported_numbers": unsupported_numbers,
                     "unsupported_dates": unsupported_dates, "unsupported_times": unsupported_times},
+        "coverage": {
+            "status": "GEÇTİ" if coverage_passed else "KALDI",
+            "missing_diagnosis_zones": missing_diagnosis_zones,
+            "missing_top_anomaly_date": top_date if missing_top_anomaly_date else None,
+            "missing_top_anomaly_zone": top_zone if missing_top_anomaly_zone else None,
+        },
     }
+
 
 
 def generate_llm_report(
@@ -283,6 +340,7 @@ def generate_llm_report(
         f"- Gizlilik: {validation['privacy']['status']}\n"
         f"- Varlıklar: {validation['entities']['status']}\n"
         f"- Sayılar: {validation['numbers']['status']}\n"
+        f"- Kapsam: {validation['coverage']['status']}\n"
     )
     (target_dir / f"{safe_name}.md").write_text(md, encoding="utf-8")
     (target_dir / f"{safe_name}.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -302,8 +360,9 @@ def main() -> None:
         print("UYARI: otomatik doğrulamadan geçmedi")
     print(result["report_text"])
     print("\nDoğrulama:")
-    for name in ("privacy", "entities", "numbers"):
+    for name in ("privacy", "entities", "numbers", "coverage"):
         print(f"- {name}: {result['validation'][name]['status']} — {result['validation'][name]}")
+
     print(f"Süre: {result['duration_seconds']} sn · {result.get('tokens_per_second') or '—'} token/sn")
 
 

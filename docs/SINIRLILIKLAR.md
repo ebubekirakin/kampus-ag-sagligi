@@ -44,3 +44,8 @@ Paneldeki "Öğrenci" ve "Yönetici" görünümleri yalnızca arayüz perspektif
 
 İstemcinin yaptığı gecikme, paket kaybı ve özellikle bant genişliği (indirme/yükleme) hız testleri ağ üzerinde anlık bir veri trafiği oluşturur. Yüzlerce cihazın aynı anda hız testi yapması ağ sağlığını ölçerken ağın kendisini tıkayabilir. Bu nedenle istemci ölçüm sıklığı makul aralıklarda tutulmalıdır.
 
+## LLM Girdisi ve Serbest Metin Kuralı
+
+Yerel yapay zeka raporlayıcısına (`llm/report.py`) verilen özet verideki tüm alanlar, yapılandırılmış analiz modüllerinden (`analytics/`) ve sabit bölge/AP takma adlarından gelir; kullanıcıların serbest metin girdisi bulunmaz. İleride kullanıcıdan serbest metin (ör. sorun açıklaması veya not) alınırsa, prompt enjeksiyonu riskine karşı bu metin asla ham olarak modele verilmeyecek; önceden tanımlı sabit kategorilere dönüştürülecektir.
+
+

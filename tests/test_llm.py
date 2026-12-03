@@ -117,9 +117,32 @@ class TestLLMPromptBuilder:
         assert "NetNabız" in sys_prompt
         assert "<veri>" in sys_prompt
         assert "SİMÜLE" in sys_prompt
+        assert "olağan dışı ölçüm" in sys_prompt
         assert "incelenmesi önerilir" in sys_prompt
         assert "Genel durum" in sys_prompt
         assert "İç muhakemeni" in sys_prompt
+
+    def test_anomalies_sorted_by_severity_max_five_and_separate_headers(self, sample_summary):
+        sample_summary["anomalies"] = [
+            {
+                "metric": "rtt_ms",
+                "zone": f"Bölge {i}",
+                "time_window": f"2026-11-0{i + 1} 10:00-11:00",
+                "observed_median": 100.0 + i,
+                "baseline_median": 20.0,
+                "robust_z": float(z),
+            }
+            for i, z in enumerate([5.0, 12.0, 427.22, 8.0, 50.0, 9.0, 15.0])
+        ]
+        text, ref = build_allowed_summary_text(sample_summary)
+        assert "=== Kural tabanlı teşhisler ===" in text
+        assert "=== İstatistiksel anomaliler (kural teşhisi değildir) ===" in text
+        # En şiddetli olan (427.22 -> Bölge 2, 2026-11-03) en başta gelmeli ve en düşükler (5.0, 8.0) elenmeli
+        assert ref["top_anomaly"] == {"date": "2026-11-03", "zone": "Bölge 2"}
+        assert "Tarih: 2026-11-03 | Saat aralığı: 10:00-11:00 | Bölge: Bölge 2 | Gösterge: rtt_ms | Değer: 102" in text
+        assert "Z-skoru: 5)" not in text
+        assert "Z-skoru: 8)" not in text
+
 
 
 class TestReportVerification:
@@ -190,6 +213,28 @@ class TestReportVerification:
         ipv6_leak = "Sunucu adresi 2001:db8:85a3::8a2e:370:7334 olarak yazıldı."
         res_ipv6 = verify_report(ipv6_leak, summary_text, ref_data)
         assert res_ipv6["privacy"]["status"] == "KALDI"
+
+    def test_coverage_verification_passes_when_diagnosis_and_top_anomaly_present(self, sample_summary):
+        summary_text, ref_data = build_allowed_summary_text(sample_summary)
+        good_report = (
+            "Genel durum: 1150 kayıt incelendi. "
+            "Kütüphane 1. kat Okuma salonu bölgesinde 2026-11-02 tarihinde olağan dışı ölçüm (68.8 ms) görüldü."
+        )
+        res = verify_report(good_report, summary_text, ref_data)
+        assert res["coverage"]["status"] == "GEÇTİ"
+        assert res["coverage"]["missing_diagnosis_zones"] == []
+        assert res["coverage"]["missing_top_anomaly_date"] is None
+        assert res["coverage"]["missing_top_anomaly_zone"] is None
+
+    def test_coverage_verification_catches_missing_diagnosis_zone_and_top_anomaly(self, sample_summary):
+        summary_text, ref_data = build_allowed_summary_text(sample_summary)
+        incomplete_report = "Genel durum: 1150 kayıt incelendi."
+        res = verify_report(incomplete_report, summary_text, ref_data)
+        assert res["coverage"]["status"] == "KALDI"
+        assert "Kütüphane 1. kat Okuma salonu" in res["coverage"]["missing_diagnosis_zones"]
+        assert res["coverage"]["missing_top_anomaly_date"] == "2026-11-02"
+        assert res["coverage"]["missing_top_anomaly_zone"] == "Kütüphane 1. kat Okuma salonu"
+
 
 
 class TestOllamaClientMocked:

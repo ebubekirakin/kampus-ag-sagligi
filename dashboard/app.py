@@ -367,6 +367,20 @@ else:
                 num_status = val.get("numbers", {}).get("status", "BİLİNMİYOR")
                 num_det = f"Desteklenmeyen sayılar: {val.get('numbers', {}).get('unsupported_numbers')}" if num_status != "GEÇTİ" else "Tüm sayılar analiz özetiyle eşleşti"
                 badges.append(theme.validation_badge("Sayı Eşleşmesi", num_status, num_det))
+                cov = val.get("coverage", {})
+                cov_status = cov.get("status", "BİLİNMİYOR")
+                if cov_status == "GEÇTİ":
+                    cov_det = "Teşhis bölgeleri ve en şiddetli anomali kapsandı"
+                elif cov_status == "KALDI":
+                    cov_det = (
+                        f"Eksik teşhis bölgeleri: {cov.get('missing_diagnosis_zones')}; "
+                        f"eksik en şiddetli anomali (tarih={cov.get('missing_top_anomaly_date')}, "
+                        f"bölge={cov.get('missing_top_anomaly_zone')})"
+                    )
+                else:
+                    cov_det = "Bu raporda kapsam kontrolü bilgisi yok"
+                badges.append(theme.validation_badge("Kapsam Kontrolü", cov_status, cov_det))
+
 
                 _render(f'<div class="np-card" style="padding:1rem;">{"".join(badges)}</div>')
 
