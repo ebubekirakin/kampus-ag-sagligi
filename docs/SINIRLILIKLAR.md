@@ -52,7 +52,7 @@ Gerçek modelle (`qwen3:4b-instruct-2507-q4_K_M`) yapılan enjeksiyon testinde m
 
 ## Paylaşılan API Anahtarı Sınırı
 
-`api_key` değerini bilen bir istemci `is_simulated = 0` bayrağıyla sahte gerçek ölçüm gönderebilir; bu durum yalnızca sunucu tarafında bağlantı IP'sinden hesaplanan `campus_confidence` skoruyla sınırlıdır. Bu, paylaşılan anahtar (shared secret) tasarımının doğal bir sınırlılığıdır. Simüle veri yazımı ise ayrı `simulator_api_key` anahtarına bağlanarak normal istemci anahtarından ayrılmıştır.
+`api_key` değerini bilen bir istemci `is_simulated = 0` bayrağıyla sahte gerçek ölçüm gönderebilir; bu durum yalnızca sunucu tarafında doğrudan bağlantı IP'sinden hesaplanan `campus_confidence` skoruyla sınırlıdır. Uvicorn'un forwarded başlıklarla bu adresi değiştirmemesi için sunucu README'deki `--no-proxy-headers` seçeneğiyle başlatılmalıdır. Bu, paylaşılan anahtar (shared secret) tasarımının doğal bir sınırlılığıdır. Simüle veri yazımı ise ayrı `simulator_api_key` anahtarına bağlanarak normal istemci anahtarından ayrılmıştır.
 
 
 

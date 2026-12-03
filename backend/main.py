@@ -7,10 +7,13 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
+import math
 from ipaddress import ip_address, ip_network
 from secrets import compare_digest
 from typing import Literal, Optional
 from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -32,6 +35,32 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+
+def _json_safe(value):
+    """Doğrulama hatası ayrıntılarındaki JSON dışı sayıları güvenli metne çevirir."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return str(value)
+    if isinstance(value, BaseException):
+        return str(value)
+    if isinstance(value, bytes):
+        return value.decode("utf-8", errors="replace")
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
+
+
+@app.exception_handler(RequestValidationError)
+def validation_error_handler(request: Request, exc: RequestValidationError):
+    """NaN/Infinity gibi girdilerde de doğrulama yanıtını 422 olarak döndürür."""
+    return JSONResponse(
+        status_code=422,
+        content={"detail": _json_safe(exc.errors())},
+    )
 
 
 # Pydantic veri modeli: API'ye gelen JSON isteğinin doğrulanması

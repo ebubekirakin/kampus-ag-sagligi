@@ -29,10 +29,10 @@ notepad config.toml
 ## Sunucuyu çalıştırma
 
 ```powershell
-uvicorn backend.main:app --reload --no-access-log
+uvicorn backend.main:app --reload --no-access-log --no-proxy-headers
 ```
 
-`--no-access-log` parametresi, HTTP isteklerini yapan kullanıcıların IP adreslerinin terminale veya log dosyalarına kaydedilmesini önleyerek kullanıcı gizliliğini korur.
+`--no-access-log` HTTP erişim satırlarının IP yazmasını önler. `--no-proxy-headers` ise Uvicorn'un `X-Forwarded-For` gibi başlıklardan istemci IP'sini değiştirmesini kapatır; kampüs güven skoru doğrudan bağlantı adresinden hesaplanır.
 
 Tarayıcıda API belgelerini `http://127.0.0.1:8000/docs` adresinden, sağlık kontrolünü `http://127.0.0.1:8000/health` adresinden aç. Sağlık kontrolü `{"status":"ok"}` yanıtını verir.
 
@@ -61,13 +61,13 @@ Copy-Item client/client_config.example.toml client/client_config.toml
 notepad client/client_config.toml
 ```
 
-Sunucudaki `config.toml` ile istemci ayarındaki `api_key` aynı olmalı. Gerçek ölçümlerde (`is_simulated=0`) sunucu, istemcinin gönderdiği güven skorunu yok sayar ve bağlantı IP'sini `campus_ip_ranges` ayarıyla karşılaştırır; `dev_mode=true` iken yerel `127.0.0.1` ve `::1` adresleri kampüs kabul edilir. Örnek IP listesi boş olduğu için yerel olmayan adresler liste yapılandırılana kadar doğrulanmaz. `X-Forwarded-For` başlığı kullanılmaz. Simüle ölçümlerde (`is_simulated=1`) senaryoları temsil edebilmek için istemcinin gönderdiği `campus_confidence` ve `is_verified` değerleri korunur. İstek IP'si veritabanına yazılmaz; erişim logu kapalı başlatma komutu IP'nin terminal loglarına düşmesini önler. Bir PowerShell penceresinde sunucuyu, ikinci pencerede istemciyi başlat:
+Sunucudaki `config.toml` ile istemci ayarındaki `api_key` aynı olmalı. Gerçek ölçümlerde (`is_simulated=0`) sunucu, istemcinin gönderdiği güven skorunu yok sayar ve doğrudan bağlantı IP'sini `campus_ip_ranges` ayarıyla karşılaştırır; `dev_mode=true` iken yerel `127.0.0.1` ve `::1` adresleri kampüs kabul edilir. Örnek IP listesi boş olduğu için yerel olmayan adresler liste yapılandırılana kadar doğrulanmaz. Güvenli başlatma komutundaki `--no-proxy-headers`, Uvicorn'un forwarded başlıklarla bağlantı IP'sini değiştirmesini önler. Simüle ölçümlerde (`is_simulated=1`) senaryoları temsil edebilmek için istemcinin gönderdiği `campus_confidence` ve `is_verified` değerleri korunur. İstek IP'si veritabanına yazılmaz; erişim logu kapalı başlatma komutu IP'nin terminal loglarına düşmesini önler. Bir PowerShell penceresinde sunucuyu, ikinci pencerede istemciyi başlat:
 
 Sunucuya ulaşılamazsa istemci, `client_config.example.toml` içindeki `zones` listesini kullanır; kendi yerel ayarındaki `zones` listesi bu örnek listeyi değiştirebilir.
 
 ```powershell
 # Birinci pencere
-uvicorn backend.main:app --reload --no-access-log
+uvicorn backend.main:app --reload --no-access-log --no-proxy-headers
 
 # İkinci pencere
 python -m client.main --repeat 1

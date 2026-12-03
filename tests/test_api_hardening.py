@@ -13,7 +13,13 @@ from pydantic import ValidationError
 import pytest
 
 from backend.config import BASE_DIR, load_config
-from backend.main import MeasurementCreate, create_measurement, list_measurements, list_zones
+from backend.main import (
+    MeasurementCreate,
+    create_measurement,
+    list_measurements,
+    list_zones,
+    validation_error_handler,
+)
 from data.generate_simulated import generate_measurements, send_to_api
 from storage.sqlite_store import SQLiteMeasurementStore
 
@@ -113,6 +119,20 @@ class TestValidationAndSanitization:
             store.insert_measurement({
                 "device_hash": "h1", "zone": "Z", "rtt_ms": math.nan, "timestamp": "2026-11-20T10:00:00Z"
             })
+
+    def test_non_finite_validation_error_is_json_safe_422(self):
+        from fastapi.exceptions import RequestValidationError
+
+        error = RequestValidationError([
+            {"type": "finite_number", "loc": ("body", "rtt_ms"),
+             "msg": "Input should be a finite number", "input": float("nan"),
+             "ctx": {"error": ValueError("finite olmalı")}}
+        ])
+        response = validation_error_handler(None, error)
+        content = response.body.decode("utf-8")
+        assert response.status_code == 422
+        assert '"nan"' in content
+        json.loads(content, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
 
     def test_unknown_extra_field_rejected(self, isolated_app):
         cfg, _, _ = isolated_app

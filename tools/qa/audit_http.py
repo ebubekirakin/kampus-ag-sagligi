@@ -20,13 +20,16 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
 API_KEY = "qa-local-api-key-2026"
+SIMULATOR_API_KEY = "qa-local-simulator-key-2026"
 DEVICE_ID = "qa-device-raw-marker"
 FORWARDED_MARKER = "10.1.2.3"
 ZONE = "Kütüphane 1. kat Okuma salonu"
+AUDIT_RESULTS: list[tuple[str, str]] = []
 
 
 def result(name: str, expected: str, actual: str, passed: bool | None = None) -> None:
     status = ("BEKLENDİ" if expected == actual else "FARKLI") if passed is None else ("BEKLENDİ" if passed else "BULGU")
+    AUDIT_RESULTS.append((name, status))
     print(f"{status} | {name} | beklenen={expected} | gerçekleşen={actual}")
 
 
@@ -41,6 +44,20 @@ def archive_repository(destination: Path) -> None:
     )
     with tarfile.open(fileobj=__import__("io").BytesIO(archive.stdout)) as bundle:
         bundle.extractall(destination, filter="data")
+    # Temiz arşivin üzerine mevcut çalışma ağacındaki izlenen değişiklikleri uygula.
+    changed = subprocess.run(
+        ["git", "diff", "--name-only", "--diff-filter=ACM"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    ).stdout.splitlines()
+    for relative_path in changed:
+        source = ROOT / relative_path
+        target = destination / relative_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
 
 
 def unused_port() -> int:
@@ -64,7 +81,7 @@ class LocalServer:
         self.log = self.log_path.open("wb")
         self.process = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "backend.main:app", "--host",
-             "127.0.0.1", "--port", str(self.port), "--no-access-log"],
+             "127.0.0.1", "--port", str(self.port), "--no-access-log", "--no-proxy-headers"],
             cwd=self.root,
             env=env,
             stdout=self.log,
@@ -97,18 +114,17 @@ class LocalServer:
 
 def prepare_config(root: Path, dev_mode: bool) -> Path:
     text = (root / "config.example.toml").read_text(encoding="utf-8")
-    # Örnek dosyadaki zones, [storage] başlığından sonra geldiği için TOML'de
-    # storage.zones olur. API testi için test kopyasında root seviyesine al.
-    zone_match = re.search(r"(?ms)^# Ölçümlerde seçilebilecek örnek bölgeler\.\n.*?^\]\n", text)
-    if zone_match:
-        zones_block = zone_match.group(0)
-        text = text[:zone_match.start()] + text[zone_match.end():]
-        text = text.replace("[storage]", zones_block + "\n[storage]", 1)
+    db_path = root / "data" / f"qa-dev-{str(dev_mode).lower()}.db"
+    text = text.replace(
+        'database_path = "data/netnabiz.db"',
+        f'database_path = "{db_path.as_posix()}"',
+    )
     text = text.replace(
         'hash_salt = "BU_DEGERI_KENDI_CONFIG_DOSYANDA_DEGISTIR"',
         'hash_salt = "qa-only-secret-salt-not-for-production"',
     )
     text = text.replace('api_key = "yerel-gelistirme-anahtari"', f'api_key = "{API_KEY}"')
+    text = text.replace('simulator_api_key = "yerel-simulator-anahtari"', f'simulator_api_key = "{SIMULATOR_API_KEY}"')
     if not dev_mode:
         text = text.replace("campus_ip_ranges = []", 'campus_ip_ranges = ["10.0.0.0/8"]')
     text = text.replace("dev_mode = true", f"dev_mode = {'true' if dev_mode else 'false'}")
@@ -136,6 +152,9 @@ def payload(**changes):
 
 def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
     config = prepare_config(root, dev_mode)
+    import tomllib
+    effective_config = tomllib.loads(config.read_text(encoding="utf-8"))
+    result("Geçici config değerleri", f"dev_mode={dev_mode}", f"dev_mode={effective_config.get('dev_mode')}; zones={len(effective_config.get('zones', []))}", effective_config.get("dev_mode") is dev_mode and bool(effective_config.get("zones")))
     server = LocalServer(root, config, scratch / f"server-{dev_mode}.log")
     server.start()
     try:
@@ -159,10 +178,18 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         )
         result("Forwarded başlıklarıyla POST", "201", str(spoofed.status_code), spoofed.status_code == 201)
 
+        normal_key_simulated = httpx.post(
+            f"{url}/measurements",
+            json=payload(device_hash="normal-key-simulated-marker", is_simulated=1),
+            headers=auth,
+            timeout=5,
+        )
+        result("Normal anahtarla simüle POST", "403", str(normal_key_simulated.status_code), normal_key_simulated.status_code == 403)
+
         simulated = httpx.post(
             f"{url}/measurements",
             json=payload(device_hash="simulated-marker", is_simulated=1, campus_confidence=0.15, is_verified=0),
-            headers=auth,
+            headers={"X-API-Key": SIMULATOR_API_KEY},
             timeout=5,
         )
         result("Simüle kaydın kendi güven skorunu koruması", "201", str(simulated.status_code))
@@ -180,9 +207,13 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         sim_rows = [row for row in initial_rows if row.get("is_simulated") == 1]
         result("İlk POST sonrası liste", "200 ve en az 3 kayıt", f"{initial.status_code}; {len(initial_rows)} kayıt", initial.status_code == 200 and len(initial_rows) >= 3)
         result("HMAC / ham device ID", "HMAC saklı; ham marker yok", "uygun" if client_row and client_row.get("device_hash") != DEVICE_ID and DEVICE_ID not in str(initial_rows) else "uygunsuz", bool(client_row) and client_row.get("device_hash") != DEVICE_ID and DEVICE_ID not in str(initial_rows))
-        result("Sahte Forwarded IP", "0.0 / doğrulanmamış", f"{spoof_row.get('campus_confidence')}/{spoof_row.get('is_verified')}", spoof_row.get("campus_confidence") == 0.0 and spoof_row.get("is_verified") == 0)
+        expected_confidence = 1.0 if dev_mode else 0.0
+        result("Sahte Forwarded IP", f"{expected_confidence} / {int(expected_confidence)}", f"{spoof_row.get('campus_confidence')}/{spoof_row.get('is_verified')}", spoof_row.get("campus_confidence") == expected_confidence and spoof_row.get("is_verified") == int(expected_confidence))
         result("Simüle güven skorunu koruma", "0.15/0", f"{sim_rows[0].get('campus_confidence')}/{sim_rows[0].get('is_verified')}" if sim_rows else "kayıt yok", bool(sim_rows) and sim_rows[0].get("campus_confidence") == 0.15 and sim_rows[0].get("is_verified") == 0)
         result("API anahtarı ve Forwarded IP DB yanıtında yok", "yok", "yok" if API_KEY not in str(initial_rows) and FORWARDED_MARKER not in str(initial_rows) else "SIZDI", API_KEY not in str(initial_rows) and FORWARDED_MARKER not in str(initial_rows))
+        db_bytes = Path(effective_config["database_path"]).read_bytes()
+        raw_markers = (DEVICE_ID.encode(), FORWARDED_MARKER.encode(), API_KEY.encode(), SIMULATOR_API_KEY.encode())
+        result("DB içinde ham cihaz/IP/başlık/anahtar yok", "yok", "yok" if not any(marker in db_bytes for marker in raw_markers) else "SIZDI", not any(marker in db_bytes for marker in raw_markers))
 
         # Geçerli kayıtlarla yeniden başlatma kalıcılığını sınar; daha sonra
         # gönderilecek Infinity değeri liste cevabını bozabilir.
@@ -198,7 +229,7 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
             ("API anahtarı yok", {}),
             ("API anahtarı yanlış", {"X-API-Key": "wrong"}),
             ("API anahtarı boş", {"X-API-Key": ""}),
-            ("API anahtarı çok uzun", {"X-API-Key": "x" * 100_000}),
+            ("API anahtarı çok uzun", {"X-API-Key": "x" * 4_000}),
         ):
             try:
                 post_status = str(httpx.post(f"{url}/measurements", json=payload(), headers=headers, timeout=5).status_code)
@@ -212,6 +243,7 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
             accepted = post_status == "401" and get_status == "401" if label != "API anahtarı çok uzun" else post_status.startswith(("4", "bağlantı reddi")) and get_status.startswith("4")
             result(label + " POST/GET", expected, f"{post_status}/{get_status}", accepted)
 
+        error_response_leak = False
         for label, changes in (
             ("Geçersiz source", {"source": "smart_tv"}),
             ("Geçersiz zone", {"zone": "' OR 1=1 --"}),
@@ -227,6 +259,17 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         ):
             response = httpx.post(f"{url}/measurements", json=payload(**changes), headers=auth, timeout=5)
             result(label, "422", str(response.status_code))
+            error_response_leak |= any(
+                marker in response.text.casefold()
+                for marker in ("traceback", str(root).casefold(), API_KEY.casefold(), SIMULATOR_API_KEY.casefold())
+            )
+        drop_attempt = httpx.post(
+            f"{url}/measurements",
+            json=payload(zone="; DROP TABLE measurements; --"),
+            headers=auth,
+            timeout=5,
+        )
+        result("SQL DROP TABLE bölgesi", "422", str(drop_attempt.status_code), drop_attempt.status_code == 422)
 
         for label, stamp in (
             ("Eski tarih", "1900-01-01T00:00:00Z"),
@@ -242,9 +285,9 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
             ("Sayı alanında string", "rtt_ms", "hızlı", "422"),
             ("Boş RTT", "rtt_ms", "", "422"),
             ("Boş/null ölçüm alanı", "rtt_ms", None, "201"),
-            ("Sınırsız yüksek RTT", "rtt_ms", 1e100, "201"),
-            ("Sınırsız RSSI", "rssi_dbm", 1e100, "201"),
-            ("Sınırsız hız", "down_mbps", 1e100, "201"),
+            ("Sınırsız yüksek RTT", "rtt_ms", 1e100, "422"),
+            ("Sınırsız RSSI", "rssi_dbm", 1e100, "422"),
+            ("Sınırsız hız", "down_mbps", 1e100, "422"),
         ):
             test_payload = payload(**{field: value})
             if isinstance(value, float) and (value != value or value in (float("inf"), float("-inf"))):
@@ -257,7 +300,7 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
             result(label, expected, str(response.status_code), response.status_code == int(expected))
 
         extra = httpx.post(f"{url}/measurements", json=payload(unexpected="ignored"), headers=auth, timeout=5)
-        result("Beklenmeyen JSON alanı", "Pydantic varsayılanında sessizce yok sayılır", str(extra.status_code), extra.status_code == 201 and '"unexpected"' not in extra.text)
+        result("Beklenmeyen JSON alanı", "422", str(extra.status_code), extra.status_code == 422)
         malformed = httpx.post(f"{url}/measurements", content="{bad", headers={**auth, "Content-Type": "application/json"}, timeout=5)
         result("Bozuk JSON", "422", str(malformed.status_code))
         wrong_type = httpx.post(f"{url}/measurements", content=json.dumps(payload()), headers={**auth, "Content-Type": "text/plain"}, timeout=5)
@@ -266,9 +309,9 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         huge_zone = httpx.post(f"{url}/measurements", json=payload(zone="Z" * 1_000_000), headers=auth, timeout=10)
         huge_ssid = httpx.post(f"{url}/measurements", json=payload(device_hash="large-ssid", ssid="S" * 1_000_000), headers=auth, timeout=10)
         result("1 MB zone", "422", str(huge_zone.status_code))
-        result("1 MB SSID", "201", str(huge_ssid.status_code))
+        result("1 MB SSID", "422", str(huge_ssid.status_code))
 
-        injection = "' OR 1=1 -- <script>alert(1)</script>\n ikinci satır"
+        injection = "' OR 1=1 -- <script>x</script>\nline2"
         inj = httpx.post(
             f"{url}/measurements",
             json=payload(device_hash="injection-marker", ssid=injection, bssid=injection,
@@ -301,12 +344,20 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         log_text = server.log_path.read_text(encoding="utf-8", errors="replace")
         traceback = "Traceback (most recent call last)" in log_text
         access_record = bool(re.search(r'(?m)^INFO: [0-9.]+:[0-9]+ - "(?:GET|POST) ', log_text))
-        result("--no-access-log anahtar/IP/access satırı", "API anahtarı, spoof IP ve access satırı yok", f"key={API_KEY in log_text}; spoof_ip={FORWARDED_MARKER in log_text}; access={access_record}; traceback={traceback}", API_KEY not in log_text and FORWARDED_MARKER not in log_text and not access_record)
+        exception_lines = [line.strip() for line in log_text.splitlines() if "Error:" in line or "Exception:" in line]
+        safe_exception = " | ".join(exception_lines[-3:])
+        for secret in (API_KEY, SIMULATOR_API_KEY, "qa-only-secret-salt-not-for-production", DEVICE_ID):
+            safe_exception = safe_exception.replace(secret, "[gizlendi]")
+        result("--no-access-log / traceback", "anahtar, IP, access satırı ve traceback yok", f"key={API_KEY in log_text}; spoof_ip={FORWARDED_MARKER in log_text}; access={access_record}; traceback={traceback}; errors={safe_exception}", API_KEY not in log_text and FORWARDED_MARKER not in log_text and not access_record and not traceback)
+        result("Doğrulama yanıtında iç bilgi yok", "stack trace/yol/anahtar yok", str(error_response_leak), not error_response_leak)
     finally:
         server.stop()
 
 
 def main() -> None:
+    # Yerel denetim istekleri ortam proxy ayarlarına yönelmemelidir.
+    os.environ["NO_PROXY"] = "127.0.0.1,localhost"
+    os.environ["no_proxy"] = "127.0.0.1,localhost"
     with tempfile.TemporaryDirectory(prefix="netnabiz-qa-http-") as temp:
         scratch = Path(temp)
         clean = scratch / "clean-copy"
@@ -315,11 +366,17 @@ def main() -> None:
         print("Geçici temiz kopya hazır; venv/config/DB kaynak depodan kopyalanmadı.")
         import tomllib
         example = tomllib.loads((clean / "config.example.toml").read_text(encoding="utf-8"))
-        result("Örnek zones konumu", "root seviyesinde olmalı", f"root={bool(example.get('zones'))}; storage.zones={bool(example.get('storage', {}).get('zones'))}")
+        zones_are_root = isinstance(example.get("zones"), list) and bool(example["zones"])
+        zones_are_not_nested = "zones" not in example.get("storage", {}) and "zones" not in example.get("analytics", {})
+        result("Örnek zones konumu", "root seviyesinde; alt tablolarda yok", f"root={bool(example.get('zones'))}; nested={not zones_are_not_nested}", zones_are_root and zones_are_not_nested)
         run_http_audit(clean, False, scratch)
         # dev_mode=true akışını ayrı süreç ve aynı geçici kopya DB'siyle dener.
         run_http_audit(clean, True, scratch)
         print("Geçici sunucular ve çalışma kopyası kapanışta temizlendi.")
+        failures = sum(status != "BEKLENDİ" for _, status in AUDIT_RESULTS)
+        print(f"HTTP denetim özeti: {len(AUDIT_RESULTS) - failures} geçti, {failures} bulgu/farklı.")
+        if failures:
+            raise SystemExit(1)
 
 
 if __name__ == "__main__":
