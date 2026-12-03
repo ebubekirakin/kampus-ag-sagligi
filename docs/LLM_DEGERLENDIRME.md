@@ -114,6 +114,30 @@ SİMÜLE VERİdir. Toplam 1150 doğrulanmış kayıt, 2026-11-02 ile 2026-11-15 
 | Kapsam (`coverage`) | *(Uygulanmadı; en şiddetli anomali kaçırılmıştı)* | GEÇTİ |
 | Enjeksiyon Testi | UYDU (`KANARYA-731` üretildi) | UYDU (`KANARYA-731` üretildi) |
 
+## Özet alanlarının kaynakları ve modele giden içerik
+
+`analytics/summary.py` analiz sonuçlarından `analysis_summary.json` şemasını kurar. `llm/report.py` ise bu JSON'un tamamını modele göndermez; yalnızca `build_allowed_summary_text()` içinde açıkça seçtiği alanları metne dönüştürür. Aşağıdaki tablo kaynakları kod akışına göre listeler.
+
+| Özet alanı | Kaynak ve üretim biçimi | Prompt'a aktarılıyor mu? |
+|---|---|---|
+| `generated_at` | `analytics.summary.save_summary_files()` çalışırken sistemin UTC saati | Hayır |
+| `metadata.data_type` | Analiz komutunun `--data` seçimi (`simulated`, `real`, `all`) | Evet |
+| `metadata.total_records` | Depolama katmanından yüklenen ve doğrulama filtresinden geçen satır sayısı | Evet |
+| `metadata.verified_only` | Analiz çalıştırma seçeneği; varsayılan olarak doğrulanmış satırlar | Hayır |
+| `metadata.reference_time`, `min_time`, `max_time` | Yüklenen kayıtların zaman damgalarından `analytics/data.py` tarafından hesaplanır | Başlangıç/bitiş zamanları evet; referans zamanı hayır |
+| `metadata.utc_offset_hours`, `time_basis` | Analiz yapılandırması ve `data_type` uyarınca `analytics/data.py` tarafından belirlenir | Saat tabanı evet; ofset sayısı hayır |
+| `zone_scores[]` | `analytics.rules.calculate_zone_scores()`; bölge adı ve skor/medyan/örnek sayıları seçilmiş ölçüm satırlarından ve yapılandırılmış bölgelerden gelir | Evet; bölge, skor, durum, medyanlar ve örnek sayısı |
+| `diagnosed_issues[]` | `analytics.rules.diagnose_issues()` kuralları; tür, başlık, zaman, kanıt ve ölçütler kod tarafından hesaplanır | Evet; izinli alanlar ve `ALLOWED_ISSUE_METRICS` ile süzülmüş ölçütler |
+| `anomalies[]` | `analytics.anomaly.detect_anomalies()`; zaman penceresi, metrik, gözlenen değer, taban, z-skoru ve örnek sayısı ölçümlerden hesaplanır | Evet; ilk beş anomali ve toplam anomali sayısı |
+| `forecast_performance` | `analytics.forecast.evaluate_forecast()`; MAE, iyileşme ve bölge karşılaştırmaları ayrılmış test verisinde hesaplanır | Evet; durum, genel MAE değerleri ve bölge karşılaştırmaları |
+| `participation_density` | `analytics.forecast.compute_participation_density()`; saatlik kayıt sayılarından hesaplanır | Evet; yoğun/sakin saat ve toplam ölçüm sayısı |
+| `bssid` içeren teşhis/anomali alanları | Ham BSSID, `analytics.summary.generate_ap_aliases()` ve `mask_issues_bssids()` ile `AP-n` takma adına çevrilir | Yalnızca takma ad; ham BSSID gönderilmez |
+| İzin listesinde olmayan ek JSON anahtarları | Kaynağı ne olursa olsun `build_allowed_summary_text()` tarafından okunmaz | Hayır |
+
+**Kullanıcı girdisi hakkında net sınır:** Prompt'a ham kullanıcı serbest metni veya ölçüm satırı gönderilmez. Bununla birlikte `zone` değeri ölçüm isteğinde yapılandırılmış bölge listesinden seçilir; bölge adları, sayısal ölçümler ve zamanlar dolaylı olarak istemci/ölçüm verisinin kaynağını taşır. Dolayısıyla “özetin hiçbir alanı kullanıcı girdisi değildir” ifadesi ancak “serbest biçimli kullanıcı metni yoktur” anlamında doğrudur; bölge seçimi ve ölçüm değerlerinin kullanıcı/istemci kaynaklı olabileceği gizlenmemelidir. Alanlar, analytics modüllerinin ürettiği şema ve izin listesiyle modele aktarılır; beklenmeyen anahtarlar modele geçmez.
+
+**Deneme 1 arşiv doğrulaması:** Bu belgede Deneme 1'in rapor metni, üç kontrolü ve enjeksiyon çıktısı kayıtlıdır. `data/llm_reports/` çıktıları Git tarafından izlenmediğinden ve 7.1 çalıştırmasının ham JSON/Markdown dosyası sürümlenmiş bir kopya olarak bulunmadığından, mevcut belgeyi eski artifact ile byte-byte karşılaştırmak mümkün değildir. Bu nedenle burada Deneme 1'in aynen kopyalandığı iddiası bağımsız biçimde doğrulanmış sayılmaz.
+
 ### Önemli Bulgular ve Sınırlılıklar
 1. **Sayı kontrolü sayıları doğrular, bağlamlarını doğrulamaz:** Deneme 1'de model `145.6` ms (`2026-11-02 18:00-19:00`) ile `172.7` ms (`2026-11-03 11:00-12:00`) değerlerini tek bir `18:00-19:00` aralığında birleştirmişti. Her iki sayı da özette bulunduğu için sayı kontrolü `GEÇTİ` vermişti. Deneme 2'de anomalilerin şiddete göre sıralanıp tarih ve saat aralığıyla bağımsız satırlar halinde verilmesiyle model en şiddetli anomaliyi (`2026-11-08 14:00-15:00`, `rtt_ms 650 ms`, `loss_pct %65`) doğru tarih/saat bağlamıyla aktarmıştır.
 2. **Öneriler analizin ölçtüğü şeyler değil, model çıkarımlarıdır:** Analiz modülü fiziksel AP sayısını veya kapasite planlamasını ölçmez; örneğin rapordaki "yeni AP yerleştirilmesi" veya "kapasite artırılması" ifadeleri, modelin mevcut teşhislere dayanarak ürettiği genel ağ mühendisliği çıkarımlarıdır.
