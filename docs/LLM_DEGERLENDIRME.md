@@ -116,25 +116,33 @@ SİMÜLE VERİdir. Toplam 1150 doğrulanmış kayıt, 2026-11-02 ile 2026-11-15 
 
 ## Özet alanlarının kaynakları ve modele giden içerik
 
-`analytics/summary.py` analiz sonuçlarından `analysis_summary.json` şemasını kurar. `llm/report.py` ise bu JSON'un tamamını modele göndermez; yalnızca `build_allowed_summary_text()` içinde açıkça seçtiği alanları metne dönüştürür. Aşağıdaki tablo kaynakları kod akışına göre listeler.
+`analytics/summary.py` analiz sonuçlarından `analysis_summary.json` şemasını kurar. `llm/report.py` ise JSON'un tamamını modele göndermez; `build_allowed_summary_text()` içinde seçilmiş alanları prompt metnine dönüştürür. Aşağıdaki tablo JSON şemasındaki alanları ve prompt'a aktarım durumlarını kod akışına göre açıklar.
 
-| Özet alanı | Kaynak ve üretim biçimi | Prompt'a aktarılıyor mu? |
+| JSON alanı | Kaynak ve üretim biçimi | Prompt'a aktarım |
 |---|---|---|
-| `generated_at` | `analytics.summary.save_summary_files()` çalışırken sistemin UTC saati | Hayır |
-| `metadata.data_type` | Analiz komutunun `--data` seçimi (`simulated`, `real`, `all`) | Evet |
-| `metadata.total_records` | Depolama katmanından yüklenen ve doğrulama filtresinden geçen satır sayısı | Evet |
-| `metadata.verified_only` | Analiz çalıştırma seçeneği; varsayılan olarak doğrulanmış satırlar | Hayır |
-| `metadata.reference_time`, `min_time`, `max_time` | Yüklenen kayıtların zaman damgalarından `analytics/data.py` tarafından hesaplanır | Başlangıç/bitiş zamanları evet; referans zamanı hayır |
-| `metadata.utc_offset_hours`, `time_basis` | Analiz yapılandırması ve `data_type` uyarınca `analytics/data.py` tarafından belirlenir | Saat tabanı evet; ofset sayısı hayır |
-| `zone_scores[]` | `analytics.rules.calculate_zone_scores()`; bölge adı ve skor/medyan/örnek sayıları seçilmiş ölçüm satırlarından ve yapılandırılmış bölgelerden gelir | Evet; bölge, skor, durum, medyanlar ve örnek sayısı |
-| `diagnosed_issues[]` | `analytics.rules.diagnose_issues()` kuralları; tür, başlık, zaman, kanıt ve ölçütler kod tarafından hesaplanır | Evet; izinli alanlar ve `ALLOWED_ISSUE_METRICS` ile süzülmüş ölçütler |
-| `anomalies[]` | `analytics.anomaly.detect_anomalies()`; zaman penceresi, metrik, gözlenen değer, taban, z-skoru ve örnek sayısı ölçümlerden hesaplanır | Evet; ilk beş anomali ve toplam anomali sayısı |
-| `forecast_performance` | `analytics.forecast.evaluate_forecast()`; MAE, iyileşme ve bölge karşılaştırmaları ayrılmış test verisinde hesaplanır | Evet; durum, genel MAE değerleri ve bölge karşılaştırmaları |
-| `participation_density` | `analytics.forecast.compute_participation_density()`; saatlik kayıt sayılarından hesaplanır | Evet; yoğun/sakin saat ve toplam ölçüm sayısı |
-| `bssid` içeren teşhis/anomali alanları | Ham BSSID, `analytics.summary.generate_ap_aliases()` ve `mask_issues_bssids()` ile `AP-n` takma adına çevrilir | Yalnızca takma ad; ham BSSID gönderilmez |
-| İzin listesinde olmayan ek JSON anahtarları | Kaynağı ne olursa olsun `build_allowed_summary_text()` tarafından okunmaz | Hayır |
+| `generated_at` | `build_analysis_summary()` çalışırken sistem UTC saati | Hayır |
+| `metadata.data_type` | Analiz komutunun `--data` seçimi | Evet |
+| `metadata.total_records` | `analytics/data.py` tarafından depolama katmanından yüklenen satır sayısı; `verified_only` filtresi uygulanır | Evet |
+| `metadata.verified_only` | Analiz çalıştırma seçeneği (varsayılan `true`) | Hayır |
+| `metadata.reference_time` | Yüklenen verideki en yeni `dt` | Hayır |
+| `metadata.min_time`, `metadata.max_time` | Yüklenen satırların en eski ve en yeni `dt` değerleri | Evet |
+| `metadata.utc_offset_hours` | `data_type` ve `[analytics].utc_offset_hours` yapılandırmasından belirlenen etkin saat farkı | Hayır |
+| `metadata.time_basis` | Etkin saat farkından `analytics/data.py` tarafından oluşturulan saat tabanı etiketi | Evet |
+| `zone_scores[].zone` | Ölçüm satırındaki bölge; eksik bölgeler yapılandırılmış `zones` listesinden eklenebilir | Evet |
+| `zone_scores[].sample_count` | Bölgeye ait analiz satırı sayısı | Evet |
+| `zone_scores[].status`, `color`, `score` | `calculate_zone_scores()` içindeki eşik ve ağırlık hesapları | Evet: durum ve skor; renk alanı prompt'a yazılmaz |
+| `zone_scores[].median_rtt_ms`, `p90_rtt_ms`, `median_loss_pct`, `median_down_mbps`, `median_signal_dbm` | İlgili bölgenin `rtt_ms`, `loss_pct`, `down_mbps`, `rssi_dbm` ölçümlerinden hesaplanan medyan/yüzdelik değerler | Evet |
+| `diagnosed_issues[].issue_type`, `title`, `zone`, `bssid`, `time_window`, `details`, `metrics` | `diagnose_issues()` kural çıktısı; kanıt ve ölçütler ölçüm verisiyle hesaplanır. `metrics` içinden yalnızca `ALLOWED_ISSUE_METRICS` kümesindeki anahtarlar prompt'a eklenir | Evet; BSSID varsa `AP-n` takma adıyla |
+| `anomalies[].issue_type`, `title`, `zone`, `bssid`, `date`, `time_window`, `metric`, `direction`, `observed_median`, `baseline_median`, `robust_z`, `sample_count`, `details` | `detect_anomalies()` ve ardışık saatleri birleştiren yardımcı işlev; ölçüm serilerinden hesaplanır | En şiddetli beş kayıt; toplam anomali sayısı da yazılır. Tarih/saat, bölge, metrik, değer ve z-skoru verilir; BSSID alanı takma ad filtresinden geçer |
+| `forecast_performance.status`, `split_time`, `test_sample_count`, `train_sample_count`, `mae_seasonal`, `mae_baseline`, `improvement_pct` | `evaluate_forecast()`; eğitim/test bölümü ve hata metrikleri ölçüm verisinden hesaplanır | Durum başarılıysa genel mevsimsel MAE, taban MAE ve iyileşme oranı evet; diğerleri hayır |
+| `forecast_performance.zone_comparison[].zone`, `test_samples`, `mae_seasonal`, `mae_baseline`, `mae_difference` | Tahmin test dönemindeki bölgesel hata karşılaştırması | Bölge, mevsimsel MAE ve taban MAE evet; test sayısı ve fark hayır |
+| `participation_density.hourly_distribution` | Her saat için ölçüm kaydı sayımı | Hayır |
+| `participation_density.peak_hour`, `quiet_hour`, `total_measurements` | Saatlik katılım sayımlarından çıkarılır | Evet |
+| `participation_density.forecast` | `evaluate_participation_forecast()` saatlik ölçüm sayısı tahmin değerlendirmesi | Hayır |
+| `participation_density.methodological_note` | Kodda sabit metodolojik açıklama | Hayır; prompt'ta sabit açıklama cümlesi kullanılır |
+| İzin listesinde olmayan ek JSON anahtarları | Kaynağı ne olursa olsun `build_allowed_summary_text()` okumaz | Hayır |
 
-**Kullanıcı girdisi hakkında net sınır:** Prompt'a ham kullanıcı serbest metni veya ölçüm satırı gönderilmez. Bununla birlikte `zone` değeri ölçüm isteğinde yapılandırılmış bölge listesinden seçilir; bölge adları, sayısal ölçümler ve zamanlar dolaylı olarak istemci/ölçüm verisinin kaynağını taşır. Dolayısıyla “özetin hiçbir alanı kullanıcı girdisi değildir” ifadesi ancak “serbest biçimli kullanıcı metni yoktur” anlamında doğrudur; bölge seçimi ve ölçüm değerlerinin kullanıcı/istemci kaynaklı olabileceği gizlenmemelidir. Alanlar, analytics modüllerinin ürettiği şema ve izin listesiyle modele aktarılır; beklenmeyen anahtarlar modele geçmez.
+**Kullanıcı girdisi hakkında net sınır:** Prompt'a ham kullanıcı serbest metni veya tekil ölçüm satırı gönderilmez. Bununla birlikte `zone` değeri ölçüm isteğinde yapılandırılmış bölge listesinden seçilir; bölge adları, ölçüm değerleri ve zamanlar istemci/ölçüm kaynağından gelir. Bu nedenle “özetin hiçbir alanı kullanıcı girdisi değildir” demek doğru olmaz; doğru ifade, **modele ham serbest metin aktarılmadığı ve prompt alanlarının analiz şeması/izin listesiyle sınırlandığıdır**. Beklenmeyen JSON anahtarları prompt'a geçmez.
 
 **Deneme 1 arşiv doğrulaması:** Bu belgede Deneme 1'in rapor metni, üç kontrolü ve enjeksiyon çıktısı kayıtlıdır. `data/llm_reports/` çıktıları Git tarafından izlenmediğinden ve 7.1 çalıştırmasının ham JSON/Markdown dosyası sürümlenmiş bir kopya olarak bulunmadığından, mevcut belgeyi eski artifact ile byte-byte karşılaştırmak mümkün değildir. Bu nedenle burada Deneme 1'in aynen kopyalandığı iddiası bağımsız biçimde doğrulanmış sayılmaz.
 
