@@ -61,6 +61,7 @@ def run_benchmark_pass(
 database_path = "{db_path.as_posix()}"
 hash_salt = "load-test-salt-secret"
 api_key = "loadtest-api-key"
+simulator_api_key = "loadtest-api-key"
 campus_ip_ranges = []
 dev_mode = true
 zones = ["Kütüphane 1. kat Okuma salonu", "Mühendislik B Blok 2. kat Derslik koridoru"]

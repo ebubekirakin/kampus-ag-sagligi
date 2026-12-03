@@ -44,8 +44,15 @@ Paneldeki "Öğrenci" ve "Yönetici" görünümleri yalnızca arayüz perspektif
 
 İstemcinin yaptığı gecikme, paket kaybı ve özellikle bant genişliği (indirme/yükleme) hız testleri ağ üzerinde anlık bir veri trafiği oluşturur. Yüzlerce cihazın aynı anda hız testi yapması ağ sağlığını ölçerken ağın kendisini tıkayabilir. Bu nedenle istemci ölçüm sıklığı makul aralıklarda tutulmalıdır.
 
-## LLM Girdisi ve Serbest Metin Kuralı
+## LLM Girdisi, Serbest Metin Kuralı ve Enjeksiyon Sınırı
 
 Yerel yapay zeka raporlayıcısına (`llm/report.py`) verilen özet verideki tüm alanlar, yapılandırılmış analiz modüllerinden (`analytics/`) ve sabit bölge/AP takma adlarından gelir; kullanıcıların serbest metin girdisi bulunmaz. İleride kullanıcıdan serbest metin (ör. sorun açıklaması veya not) alınırsa, prompt enjeksiyonu riskine karşı bu metin asla ham olarak modele verilmeyecek; önceden tanımlı sabit kategorilere dönüştürülecektir.
+
+Gerçek modelle (`qwen3:4b-instruct-2507-q4_K_M`) yapılan enjeksiyon testinde model veri bloğu içindeki talimata uymuştur (`KANARYA-731`, sonuç: `UYDU`). Dolayısıyla "model talimatlara asla uymaz" gibi bir garanti verilmemektedir. Sistemdeki asıl güvenlik önlemleri şunlardır: modelin hiçbir araca veya veritabanına erişiminin olmaması (yalnızca metin çıktısı üretmesi), çıktının panelde `html.escape` ile kaçışlanması, dört aşamalı otomatik doğrulama yapılması ve modele serbest metin verilmemesidir.
+
+## Paylaşılan API Anahtarı Sınırı
+
+`api_key` değerini bilen bir istemci `is_simulated = 0` bayrağıyla sahte gerçek ölçüm gönderebilir; bu durum yalnızca sunucu tarafında bağlantı IP'sinden hesaplanan `campus_confidence` skoruyla sınırlıdır. Bu, paylaşılan anahtar (shared secret) tasarımının doğal bir sınırlılığıdır. Simüle veri yazımı ise ayrı `simulator_api_key` anahtarına bağlanarak normal istemci anahtarından ayrılmıştır.
+
 
 

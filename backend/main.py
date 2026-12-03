@@ -11,7 +11,8 @@ from ipaddress import ip_address, ip_network
 from secrets import compare_digest
 from typing import Literal, Optional
 from fastapi import FastAPI, Header, HTTPException, Query, Request
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 
 from backend.config import load_config
 from backend.database import init_db
@@ -35,21 +36,23 @@ app = FastAPI(
 
 # Pydantic veri modeli: API'ye gelen JSON isteğinin doğrulanması
 class MeasurementCreate(BaseModel):
-    device_hash: str = Field(..., description="Cihaz kimliğinin SHA-256 hash değeri")
+    model_config = ConfigDict(extra="forbid")
+
+    device_hash: str = Field(..., min_length=1, max_length=128, description="Cihaz kimliğinin SHA-256 hash değeri")
     source: Literal["desktop", "web", "android"] = Field(
         default="desktop", description="Ölçüm kaynağı: desktop, web veya android"
     )
-    ssid: Optional[str] = Field(default=None, description="Bağlı bulunulan Wi-Fi adı")
-    bssid: Optional[str] = Field(default=None, description="Modem/Erişim noktası MAC adresi")
-    rssi_dbm: Optional[float] = Field(default=None, description="Sinyal gücü (dBm)")
-    rtt_ms: Optional[float] = Field(default=None, ge=0.0, description="Gecikme (ping süresi ms)")
-    loss_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0, description="Paket kaybı yüzdesi (0-100)")
-    down_mbps: Optional[float] = Field(default=None, ge=0.0, description="İndirme hızı (Mbps)")
-    up_mbps: Optional[float] = Field(default=None, ge=0.0, description="Yükleme hızı (Mbps)")
-    building: Optional[str] = Field(default=None, description="Bina adı")
-    floor: Optional[str] = Field(default=None, description="Kat bilgisi")
-    zone: str = Field(..., description="Bölge adı")
-    campus_confidence: float = Field(default=1.0, ge=0.0, le=1.0, description="Kampüs ağı güven skoru (0.0 - 1.0)")
+    ssid: Optional[str] = Field(default=None, max_length=64, description="Bağlı bulunulan Wi-Fi adı")
+    bssid: Optional[str] = Field(default=None, max_length=64, description="Modem/Erişim noktası MAC adresi")
+    rssi_dbm: Optional[float] = Field(default=None, ge=-120.0, le=0.0, allow_inf_nan=False, description="Sinyal gücü (dBm)")
+    rtt_ms: Optional[float] = Field(default=None, ge=0.0, le=10000.0, allow_inf_nan=False, description="Gecikme (ping süresi ms)")
+    loss_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0, allow_inf_nan=False, description="Paket kaybı yüzdesi (0-100)")
+    down_mbps: Optional[float] = Field(default=None, ge=0.0, le=10000.0, allow_inf_nan=False, description="İndirme hızı (Mbps)")
+    up_mbps: Optional[float] = Field(default=None, ge=0.0, le=10000.0, allow_inf_nan=False, description="Yükleme hızı (Mbps)")
+    building: Optional[str] = Field(default=None, max_length=100, description="Bina adı")
+    floor: Optional[str] = Field(default=None, max_length=50, description="Kat bilgisi")
+    zone: str = Field(..., min_length=1, max_length=200, description="Bölge adı")
+    campus_confidence: float = Field(default=1.0, ge=0.0, le=1.0, allow_inf_nan=False, description="Kampüs ağı güven skoru (0.0 - 1.0)")
     is_verified: int = Field(default=1, ge=0, le=1, description="Doğrulanmış kampüs ölçümü mü (1 veya 0)")
     is_simulated: int = Field(
         default=0,
@@ -57,7 +60,7 @@ class MeasurementCreate(BaseModel):
         le=1,
         description="Simülasyon verisi mi (1) gerçek ölçüm mü (0)",
     )
-    timestamp: Optional[str] = Field(default=None, description="Ölçüm zamanı (ISO 8601 formatı)")
+    timestamp: Optional[str] = Field(default=None, max_length=64, description="Ölçüm zamanı (ISO 8601 formatı)")
 
     @field_validator("timestamp")
     @classmethod
@@ -136,6 +139,30 @@ def check_api_key(supplied_key: Optional[str]) -> None:
         raise HTTPException(status_code=401, detail="Geçersiz veya eksik API anahtarı.")
 
 
+def check_write_api_key(supplied_key: Optional[str], is_simulated: int, config: dict) -> None:
+    """Ölçüm yazma isteğinde gerçek/simüle ayrımına göre anahtar doğrular."""
+    supplied_bytes = supplied_key.encode("utf-8") if supplied_key else b""
+    if is_simulated == 1:
+        sim_key = config.get("simulator_api_key", "")
+        sim_bytes = sim_key.encode("utf-8") if isinstance(sim_key, str) and sim_key.strip() else b""
+        if not sim_bytes:
+            raise HTTPException(
+                status_code=403,
+                detail="Simülasyon yazımı kapalı (simulator_api_key tanımlı değil).",
+            )
+        if not supplied_bytes or not compare_digest(supplied_bytes, sim_bytes):
+            raise HTTPException(
+                status_code=403,
+                detail="Simüle ölçüm yazmak için geçerli simulator_api_key gereklidir.",
+            )
+        return
+
+    expected_key = config.get("api_key", "")
+    expected_bytes = expected_key.encode("utf-8") if isinstance(expected_key, str) else b""
+    if not expected_bytes or not supplied_bytes or not compare_digest(supplied_bytes, expected_bytes):
+        raise HTTPException(status_code=401, detail="Geçersiz veya eksik API anahtarı.")
+
+
 @app.get("/health")
 def health_check():
     """Sistemin ayakta olduğunu teyit eden sağlık kontrolü."""
@@ -156,8 +183,8 @@ def create_measurement(
     x_api_key: Optional[str] = Header(default=None),
 ):
     """Yeni bir ölçüm kaydeder."""
-    check_api_key(x_api_key)
     config = load_config()
+    check_write_api_key(x_api_key, measurement.is_simulated, config)
 
     # Bölge kontrolü (config'teki zones listesinde olmalı; yoksa 422)
     allowed_zones = config.get("zones", [])
@@ -233,8 +260,8 @@ def create_measurement(
         store = get_store()
         record_id = store.insert_measurement(record)
         return {"status": "created", "id": record_id}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Kayıt hatası: {str(e)}")
+    except Exception:
+        raise HTTPException(status_code=500, detail="Kayıt sırasında sunucu iç hatası oluştu.")
 
 
 @app.get("/measurements")

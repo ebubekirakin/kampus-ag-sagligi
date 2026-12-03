@@ -26,6 +26,8 @@ class TestServerSecurity(unittest.TestCase):
         self.config = dict(load_config())
         self.config["hash_salt"] = "unit-test-hmac-key"
         self.api_key = self.config["api_key"]
+        self.simulator_api_key = self.config.get("simulator_api_key") or "unit-test-sim-key"
+        self.config["simulator_api_key"] = self.simulator_api_key
         self.valid_zone = self.config["zones"][0]
 
     @contextmanager
@@ -138,7 +140,7 @@ class TestServerSecurity(unittest.TestCase):
                     is_simulated=1, campus_confidence=0.15, is_verified=0
                 ),
                 self.make_request(),
-                self.api_key,
+                self.simulator_api_key,
             )
             rows = self._current_store.fetch_measurements(limit=1)
             row = rows[0] if rows else {}

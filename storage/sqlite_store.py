@@ -6,10 +6,14 @@ okuma işlemlerinde SQLite bağlantıları salt okunur (mode=ro) açılır.
 """
 
 from contextlib import contextmanager
+import math
 from pathlib import Path
 import sqlite3
 from typing import Any, Generator, Literal
 import pandas as pd
+
+_NUMERIC_COLUMNS = ("rssi_dbm", "rtt_ms", "loss_pct", "down_mbps", "up_mbps", "campus_confidence")
+
 
 CREATE_TABLE_SQL = """
 CREATE TABLE IF NOT EXISTS measurements (
@@ -139,6 +143,12 @@ class SQLiteMeasurementStore:
 
     def insert_measurement(self, record: dict[str, Any]) -> int:
         """Yeni bir ölçüm kaydeder ve üretilen kayıt kimliğini döner."""
+        # Savunma katmanı: sonlu olmayan sayısal değerlerin (NaN, Inf) DB'ye yazılmasını engelle
+        for num_col in _NUMERIC_COLUMNS:
+            val = record.get(num_col)
+            if isinstance(val, (int, float)) and not math.isfinite(float(val)):
+                raise ValueError(f"'{num_col}' alanı sonlu bir sayı olmalıdır (NaN/Inf kabul edilmez).")
+
         sql = f"""
         INSERT INTO measurements (
             {', '.join(INSERT_COLUMNS)}
@@ -186,7 +196,16 @@ class SQLiteMeasurementStore:
         conn = self._get_ro_connection()
         try:
             rows = conn.execute(query, params).fetchall()
-            return [dict(row) for row in rows]
+            safe_rows = []
+            for row in rows:
+                item = dict(row)
+                # DB'de bozuk (NaN/Inf) float varsa JSON serileştirmesinin 500 vermesini önle
+                for col in _NUMERIC_COLUMNS:
+                    val = item.get(col)
+                    if isinstance(val, float) and not math.isfinite(val):
+                        item[col] = None
+                safe_rows.append(item)
+            return safe_rows
         finally:
             conn.close()
 

@@ -2,16 +2,12 @@
 database_path = "data/netnabiz.db"
 hash_salt = "BU_DEGERI_KENDI_CONFIG_DOSYANDA_DEGISTIR"
 api_key = "yerel-gelistirme-anahtari"
+# Simüle veri yüklemeleri (is_simulated = 1) yalnızca bu anahtarla kabul edilir.
+simulator_api_key = "yerel-simulator-anahtari"
 campus_ip_ranges = []
 
 # true iken yerel adresler kampüs ağı sayılır.
 dev_mode = true
-
-[storage]
-backend = "sqlite"
-busy_timeout_ms = 5000
-wal_mode = true
-
 
 # Ölçümlerde seçilebilecek örnek bölgeler.
 zones = [
@@ -20,6 +16,12 @@ zones = [
   "Yemekhane Zemin Kat",
   "Öğrenci İşleri Giriş Kat",
 ]
+
+[storage]
+backend = "sqlite"
+busy_timeout_ms = 5000
+wal_mode = true
+
 
 [analytics]
 # Gerçek ölçümlerde yerel saat dilimi ofseti (Türkiye için UTC+3)

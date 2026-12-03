@@ -284,7 +284,12 @@ def send_to_api(measurements: list[dict], api_url: str, api_key: str = "") -> tu
     if total == 0:
         return 0, 0
 
-    key = api_key or load_config().get("api_key", "yerel-gelistirme-anahtari")
+    key = api_key or load_config().get("simulator_api_key", "")
+    if not isinstance(key, str) or not key.strip():
+        raise ValueError(
+            "Simülasyon verisi göndermek için config.toml dosyasında 'simulator_api_key' tanımlanmalıdır."
+        )
+    key = key.strip()
 
     # Sunucunun çalışıp çalışmadığını başlangıçta kontrol et
     base_url = api_url.rsplit("/", 1)[0]

@@ -4,10 +4,10 @@ NetNabız, üniversite kampüsündeki Wi-Fi bağlantısının sağlığını öl
 
 ## Kurulum
 
-PowerShell'i proje klasöründe aç ve sanal ortamı oluşturup etkinleştir:
+Sistemde **Python 3.11 veya üzeri** kurulu olmalıdır. PowerShell'i proje klasöründe aç ve sanal ortamı oluşturup etkinleştir:
 
 ```powershell
-py -3.11 -m venv venv
+py -3 -m venv venv
 .\venv\Scripts\Activate.ps1
 ```
 
@@ -24,7 +24,7 @@ Copy-Item config.example.toml config.toml
 notepad config.toml
 ```
 
-`hash_salt` değerini kendine özel, tahmin edilemeyen bir değerle değiştir. `api_key` değerini de yerel istemci ayarındaki `api_key` ile aynı tut. `config.toml` Git'e eklenmez.
+`hash_salt` değerini kendine özel, tahmin edilemeyen bir değerle değiştir. `api_key` değerini de yerel istemci ayarındaki `api_key` ile aynı tut. Simüle veri yüklemek için `simulator_api_key` değerini de kendine özel bir değerle ayarla (`is_simulated = 1` istekleri yalnızca bu anahtarla kabul edilir). `config.toml` Git'e eklenmez.
 
 ## Sunucuyu çalıştırma
 
@@ -97,15 +97,17 @@ streamlit run dashboard/app.py
 Tarayıcınızda otomatik olarak `http://127.0.0.1:8501` adresi açılacaktır.
 
 ### Beklenen Ekran ve Özellikler:
-- **Üst Uyarı Bandı:** Simüle veya karışık veri kullanımında sayfanın en üstünde turuncu uyarı bandı görüntülenir.
-- **Kenar Çubuğu (Sidebar):** Veri türü seçimi (`simulated`, `real`, `all`) ve Görünüm seçimi (`Öğrenci`, `Yönetici`).
+- **Üst Bölüm (Hero & Öne Çıkanlar):** "NetNabız · Kampüs Wi-Fi'ının nabzı" başlığı, genel "Kampüs Nabzı" halka skoru (`score_ring`), simüle/karma veri rozeti ve analiz sonuçlarından kodla üretilen öne çıkanlar şeridi (`insight_ribbon`).
+- **Kenar Çubuğu (Sidebar):** Veri türü seçimi (`simulated`, `real`, `all`), Görünüm seçimi (`Öğrenci`, `Yönetici`) ve Öğrenci görünümü için gün türü/saat seçimi.
 - **Öğrenci Görünümü:**
-  - *Hedef Nokta:* Seçilen gün ve saate göre en düşük gecikmeli, yeterli veriye sahip ideal çalışma noktasını önerir.
-  - *Kampüs Kartları:* Bina ve kat bazında gruplanmış, renk körlüğü uyumlu (İyi/Orta/Zayıf etiketli) renkli sağlık kartları.
-  - *Saatlik Çizgi Grafiği:* Seçilen bölge için hafta içi ve hafta sonu saatlik gecikme trendleri.
+  - *Şu an önerilen nokta (`best_spot_card`):* Seçilen gün ve saate göre mevsimsel gecikme tahminiyle en iyi çalışma noktasını önerir.
+  - *Kampüs Planı (`campus_map`):* Bina ve kat bazında gruplanmış şematik kampüs haritası ve renk lejantı.
+  - *Bölge Kartları (`zone_card`):* Skor, gecikme/hız çubukları ve renk körlüğü uyumlu (`İyi / Orta / Zayıf / Veri yok`) durum rozetli kartlar.
+  - *Saatlik Çizgi Grafiği:* Seçilen bölge için hafta içi ve hafta sonu saatlik ortalama gecikme trendleri.
 - **Yönetici Görünümü:**
-  - *Genel Bakış:* Toplam ölçüm, doğrulama oranı, simüle/gerçek dağılımı ve detaylı bölge sağlık skor tablosu.
-  - *Sorunlar:* Kural tabanlı kronik teşhisler ve MAD robust Z-skor anomalileri (AP adresleri `AP-1, AP-2` olarak maskeli).
-  - *Trendler:* Bölge bazlı günlük/saatlik metrik çizgileri ve Saat × Gün medyan gecikme matrisi.
-  - *Tahmin:* Mevsimsel MAE ile tekil medyan taban MAE karşılaştırması ve mevsimselliğin yetersiz kaldığı bölgelerin analizi.
-  - *Veri ve Gizlilik:* Toplanan/toplanmayan verilerin dökümü, analiz veri aralığı ve ileride eklenecek yerel yapay zeka için gizlilik güvencesi bildirimi.
+  - *Genel Bakış:* KPI kartları (`kpi_card`) ile toplam ölçüm, doğrulama oranı, simüle/gerçek dağılımı ve detaylı bölge sağlık skor tablosu.
+  - *Sorunlar:* İkonlu ve ciddiyet rozetli (`issue_card`) kural tabanlı teşhisler ve MAD robust Z-skor anomalileri (AP adresleri `AP-1, AP-2` olarak maskeli).
+  - *Trendler:* Bölge bazlı günlük/saatlik metrik çizgileri ve Saat × Gün ortalama gecikme matrisi.
+  - *Tahmin:* Mevsimsel MAE ile tekil medyan taban MAE karşılaştırması ve mevsimselliğin yetersiz kaldığı bölgeler için uyarı kutuları (`note_box`).
+  - *Yapay Zeka Raporu:* Yerel Ollama modeli (`qwen3:4b-instruct-2507-q4_K_M`) tarafından üretilip `data/llm_reports/` altına kaydedilen raporu, dört otomatik doğrulama rozetini (Gizlilik, Varlık, Sayı, Kapsam) ve enjeksiyon testi sonucunu gösterir. Panel Ollama'yı doğrudan çağırmaz; model çıktısı `html.escape` ile kaçışlanır.
+  - *Veri ve Gizlilik:* Toplanan/toplanmayan verilerin dökümü ve analiz veri aralığı. Not: Yapay zeka enjeksiyon testinde model veri bloğundaki talimata uyabildiği için güvenlik; araçsız model, yalnızca metin çıktısı, HTML kaçışlama ve serbest metnin modele ham verilmemesi kurallarıyla sağlanır ("model talimatlara asla uymaz" garantisi verilmez).
