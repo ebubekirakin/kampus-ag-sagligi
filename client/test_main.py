@@ -1,6 +1,8 @@
 """İstemcinin kampüs doğrulama kararları için küçük testler."""
 
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import tempfile
 from unittest.mock import Mock, patch
@@ -82,13 +84,16 @@ class TestClientState(unittest.TestCase):
                 with patch.object(client_main, "get_wifi_info", return_value={"connected": True, "ssid": "TestAg", "bssid": "aa:bb:cc:dd:ee:ff", "rssi_dbm": -60.0}):
                     with patch.object(client_main, "run_network_tests", return_value={"rtt_ms": None, "loss_pct": None, "down_mbps": None, "up_mbps": None}):
                         with patch("client.main.httpx.post") as mock_post:
-                            client_main.perform_single_measurement(
-                                {"server_url": "http://127.0.0.1:8000", "api_key": "k", "campus_ssids": [], "campus_bssids": []},
-                                "Kütüphane 1. kat Okuma salonu",
-                                "dev-hash",
-                            )
+                            output = StringIO()
+                            with redirect_stdout(output):
+                                client_main.perform_single_measurement(
+                                    {"server_url": "http://127.0.0.1:8000", "api_key": "k", "campus_ssids": [], "campus_bssids": []},
+                                    "Kütüphane 1. kat Okuma salonu",
+                                    "dev-hash",
+                                )
                 mock_post.assert_not_called()
                 self.assertFalse((Path(directory) / "pending.jsonl").exists())
+                self.assertIn("Hiçbir ağ ölçümü alınamadı, kayıt gönderilmedi", output.getvalue())
 
 
 

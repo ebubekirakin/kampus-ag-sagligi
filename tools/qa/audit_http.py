@@ -361,7 +361,27 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
             headers=auth,
             timeout=5,
         )
-        result("Tüm ağ ölçümleri boş", "422", str(all_empty.status_code), all_empty.status_code == 422)
+        empty_simulated = httpx.post(
+            f"{url}/measurements",
+            json=payload(
+                rtt_ms=None, loss_pct=None, down_mbps=None, up_mbps=None,
+                is_simulated=1,
+            ),
+            headers={"X-API-Key": SIMULATOR_API_KEY},
+            timeout=5,
+        )
+        result(
+            "Tüm gerçek ağ ölçümleri boş",
+            "422",
+            str(all_empty.status_code),
+            all_empty.status_code == 422,
+        )
+        result(
+            "Tüm simüle ağ ölçümleri boş",
+            "422",
+            str(empty_simulated.status_code),
+            empty_simulated.status_code == 422,
+        )
         malformed = httpx.post(f"{url}/measurements", content="{bad", headers={**auth, "Content-Type": "application/json"}, timeout=5)
         result("Bozuk JSON", "422", str(malformed.status_code))
         wrong_type = httpx.post(f"{url}/measurements", content=json.dumps(payload()), headers={**auth, "Content-Type": "text/plain"}, timeout=5)
