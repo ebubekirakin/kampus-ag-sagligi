@@ -102,6 +102,28 @@ def main() -> None:
     try:
         rtt, loss = measure_tcp_latency_and_loss(f"127.0.0.1:{server.server_port}", attempts=3, timeout=1)
         check("Yerel TCP ölçümü", rtt is not None and loss == 0.0, f"rtt={rtt}; loss={loss}")
+
+        # İki bağlantıdan sonra listener'ı kapatıp kısmi TCP kaybını üret.
+        partial_listener = socket.socket()
+        partial_listener.bind(("127.0.0.1", 0))
+        partial_listener.listen()
+        partial_target = f"127.0.0.1:{partial_listener.getsockname()[1]}"
+
+        def accept_two_then_close():
+            for _ in range(2):
+                connection, _ = partial_listener.accept()
+                connection.close()
+            partial_listener.close()
+
+        partial_thread = threading.Thread(target=accept_two_then_close, daemon=True)
+        partial_thread.start()
+        partial_rtt, partial_loss = measure_tcp_latency_and_loss(
+            partial_target, attempts=4, timeout=1
+        )
+        partial_thread.join(timeout=2)
+        check("Kısmi TCP kaybı", partial_rtt is not None and partial_loss == 50.0,
+              f"rtt={partial_rtt}; loss={partial_loss}")
+
         down = measure_download_speed(f"{base_url}/download", max_duration=2)
         check("Yerel HTTP indirme", down is not None and down > 0, f"Mbps={down}")
         up = measure_upload_speed(f"{base_url}/upload", payload_size_mb=0.002, max_duration=2)
@@ -137,6 +159,43 @@ def main() -> None:
                 client_main.send_pending_measurements(base_url, "qa-only-key")
                 remaining = pending.read_text(encoding="utf-8").splitlines()
                 check("Bekleyen kuyruk gönderimi", len(remaining) == 1 and remaining[0] == "{bozuk satır}", "geçerli satır gönderildi, bozuk satır korundu")
+
+                # Wi-Fi bilgisi yokken istemcinin yine de ölçüm gönderdiğini sınar.
+                empty_wifi = {
+                    "connected": False, "ssid": None, "bssid": None,
+                    "rssi_dbm": None, "signal_pct": None,
+                }
+                empty_network = {
+                    "rtt_ms": None, "loss_pct": None,
+                    "down_mbps": None, "up_mbps": None,
+                }
+                with patch.object(client_main, "get_wifi_info", return_value=empty_wifi), \
+                     patch.object(client_main, "run_network_tests", return_value=empty_network):
+                    client_main.perform_single_measurement(
+                        {"server_url": base_url, "api_key": "qa-only-key"},
+                        ZONE,
+                        "qa-wifi-unavailable-hash",
+                    )
+                sent_without_wifi = next(
+                    (row for row in received if row.get("device_hash") == "qa-wifi-unavailable-hash"),
+                    None,
+                )
+                check(
+                    "Wi-Fi bilgisi yokken ölçüm gönderimi",
+                    sent_without_wifi is not None,
+                    "istemci isteği yerel HTTP sunucusuna gönderdi",
+                )
+                check(
+                    "Wi-Fi yok alanları ve istemci doğrulaması",
+                    sent_without_wifi is not None
+                    and all(sent_without_wifi.get(key) is None for key in (
+                        "ssid", "bssid", "rssi_dbm", "rtt_ms", "loss_pct",
+                        "down_mbps", "up_mbps",
+                    ))
+                    and sent_without_wifi.get("is_verified") == 0
+                    and sent_without_wifi.get("campus_confidence") == 0.0,
+                    "Wi-Fi/ağ ölçümleri boş; istemcinin yerel güveni 0",
+                )
     finally:
         server.shutdown()
         server.server_close()

@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import tarfile
@@ -71,6 +72,8 @@ class LocalServer:
         self.root = root
         self.config_path = config_path
         self.log_path = log_path
+        self.stdout_path = log_path.with_suffix(".stdout.log")
+        self.stderr_path = log_path.with_suffix(".stderr.log")
         self.port = unused_port()
         self.url = f"http://127.0.0.1:{self.port}"
         self.process = None
@@ -78,27 +81,38 @@ class LocalServer:
     def start(self) -> None:
         env = os.environ.copy()
         env["NETNABIZ_CONFIG"] = str(self.config_path)
-        self.log = self.log_path.open("wb")
+        self.stdout_log = self.stdout_path.open("wb")
+        self.stderr_log = self.stderr_path.open("wb")
         self.process = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "backend.main:app", "--host",
              "127.0.0.1", "--port", str(self.port), "--no-access-log", "--no-proxy-headers"],
             cwd=self.root,
             env=env,
-            stdout=self.log,
-            stderr=subprocess.STDOUT,
+            stdout=self.stdout_log,
+            stderr=self.stderr_log,
         )
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             if self.process.poll() is not None:
-                raise RuntimeError(f"Sunucu erken kapandı; günlük: {self.log_path}")
+                self.stop()
+                raise RuntimeError(
+                    "Sunucu erken kapandı. stdout:\n"
+                    f"{self.stdout_path.read_text(encoding='utf-8', errors='replace')}\n"
+                    "stderr:\n"
+                    f"{self.stderr_path.read_text(encoding='utf-8', errors='replace')}"
+                )
             try:
                 if httpx.get(f"{self.url}/health", timeout=0.5).status_code == 200:
                     return
             except httpx.HTTPError:
                 time.sleep(0.1)
         self.stop()
-        log_text = self.log_path.read_text(encoding="utf-8", errors="replace")
-        raise TimeoutError(f"Geçici API 30 saniye içinde başlamadı. Günlük (stdout/stderr): {log_text[-3000:]}")
+        stdout_text = self.stdout_path.read_text(encoding="utf-8", errors="replace")
+        stderr_text = self.stderr_path.read_text(encoding="utf-8", errors="replace")
+        raise TimeoutError(
+            "Geçici API 30 saniye içinde başlamadı. stdout:\n"
+            f"{stdout_text[-3000:]}\nstderr:\n{stderr_text[-3000:]}"
+        )
 
     def stop(self) -> None:
         if self.process is not None and self.process.poll() is None:
@@ -108,8 +122,10 @@ class LocalServer:
             except subprocess.TimeoutExpired:
                 self.process.kill()
                 self.process.wait(timeout=5)
-        if getattr(self, "log", None):
-            self.log.close()
+        for handle_name in ("stdout_log", "stderr_log"):
+            handle = getattr(self, handle_name, None)
+            if handle and not handle.closed:
+                handle.close()
 
 
 def prepare_config(root: Path, dev_mode: bool) -> Path:
@@ -194,6 +210,23 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         )
         result("Simüle kaydın kendi güven skorunu koruması", "201", str(simulated.status_code))
 
+        wifi_missing = httpx.post(
+            f"{url}/measurements",
+            json=payload(
+                device_hash="wifi-unavailable-marker", ssid=None, bssid=None,
+                rssi_dbm=None, rtt_ms=None, loss_pct=None,
+                down_mbps=None, up_mbps=None,
+            ),
+            headers=auth,
+            timeout=5,
+        )
+        result(
+            "Wi-Fi ölçüm alanları boş gerçek POST",
+            "201; dev_mode=false localhost doğrulanmamış",
+            str(wifi_missing.status_code),
+            wifi_missing.status_code == 201,
+        )
+
         initial = httpx.get(f"{url}/measurements?limit=100", headers=auth, timeout=5)
         initial_rows = initial.json() if initial.status_code == 200 else []
         client_hash = hmac.new(
@@ -204,12 +237,28 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         ).hexdigest()
         client_row = next((row for row in initial_rows if row.get("device_hash") == client_hash), {})
         spoof_row = next((row for row in initial_rows if row.get("device_hash") == spoof_hash), {})
+        wifi_hash = hmac.new(
+            b"qa-only-secret-salt-not-for-production", b"wifi-unavailable-marker", hashlib.sha256
+        ).hexdigest()
+        wifi_row = next((row for row in initial_rows if row.get("device_hash") == wifi_hash), {})
         sim_rows = [row for row in initial_rows if row.get("is_simulated") == 1]
         result("İlk POST sonrası liste", "200 ve en az 3 kayıt", f"{initial.status_code}; {len(initial_rows)} kayıt", initial.status_code == 200 and len(initial_rows) >= 3)
         result("HMAC / ham device ID", "HMAC saklı; ham marker yok", "uygun" if client_row and client_row.get("device_hash") != DEVICE_ID and DEVICE_ID not in str(initial_rows) else "uygunsuz", bool(client_row) and client_row.get("device_hash") != DEVICE_ID and DEVICE_ID not in str(initial_rows))
         expected_confidence = 1.0 if dev_mode else 0.0
         result("Localhost gerçek istek güven skoru", f"{expected_confidence} / {int(expected_confidence)}", f"{client_row.get('campus_confidence')}/{client_row.get('is_verified')}", client_row.get("campus_confidence") == expected_confidence and client_row.get("is_verified") == int(expected_confidence))
         result("Sahte Forwarded IP", f"{expected_confidence} / {int(expected_confidence)}", f"{spoof_row.get('campus_confidence')}/{spoof_row.get('is_verified')}", spoof_row.get("campus_confidence") == expected_confidence and spoof_row.get("is_verified") == int(expected_confidence))
+        result(
+            "Wi-Fi alanları boş sunucu doğrulaması",
+            "dev_mode=false -> 0.0 / 0; dev_mode=true -> 1.0 / 1 (localhost politikası)",
+            f"{wifi_row.get('campus_confidence')}/{wifi_row.get('is_verified')}; "
+            f"metrics_empty={all(wifi_row.get(key) is None for key in ('ssid','bssid','rssi_dbm','rtt_ms','loss_pct','down_mbps','up_mbps'))}",
+            bool(wifi_row)
+            and wifi_row.get("campus_confidence") == expected_confidence
+            and wifi_row.get("is_verified") == int(expected_confidence)
+            and all(wifi_row.get(key) is None for key in (
+                "ssid", "bssid", "rssi_dbm", "rtt_ms", "loss_pct", "down_mbps", "up_mbps"
+            )),
+        )
         result("Simüle güven skorunu koruma", "0.15/0", f"{sim_rows[0].get('campus_confidence')}/{sim_rows[0].get('is_verified')}" if sim_rows else "kayıt yok", bool(sim_rows) and sim_rows[0].get("campus_confidence") == 0.15 and sim_rows[0].get("is_verified") == 0)
         result("API anahtarı ve Forwarded IP DB yanıtında yok", "yok", "yok" if API_KEY not in str(initial_rows) and FORWARDED_MARKER not in str(initial_rows) else "SIZDI", API_KEY not in str(initial_rows) and FORWARDED_MARKER not in str(initial_rows))
         db_bytes = Path(effective_config["database_path"]).read_bytes()
@@ -283,6 +332,7 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         for label, field, value, expected in (
             ("NaN RTT", "rtt_ms", float("nan"), "422"),
             ("Infinity RTT", "rtt_ms", float("inf"), "422"),
+            ("-Infinity RTT", "rtt_ms", float("-inf"), "422"),
             ("Sayı alanında string", "rtt_ms", "hızlı", "422"),
             ("Boş RTT", "rtt_ms", "", "422"),
             ("Boş/null ölçüm alanı", "rtt_ms", None, "201"),
@@ -313,6 +363,8 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         result("1 MB zone", "422", str(huge_zone.status_code))
         result("1 MB SSID", "422", str(huge_ssid.status_code))
         result("5 MB gövde", "422 veya 413", str(huge_body.status_code), huge_body.status_code in (413, 422))
+        after_large_body = httpx.get(f"{url}/health", timeout=3)
+        result("5 MB gövde sonrası sunucu ayakta", "200", str(after_large_body.status_code))
 
         injection = "' OR 1=1 -- <script>x</script>\nline2"
         inj = httpx.post(
@@ -344,7 +396,10 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         rows = full.json() if full.status_code == 200 else []
         result("NaN/Infinity sonrasında GET listesi", "200 olmalı", str(full.status_code), full.status_code == 200)
 
-        log_text = server.log_path.read_text(encoding="utf-8", errors="replace")
+        log_text = "\n".join(
+            path.read_text(encoding="utf-8", errors="replace")
+            for path in (server.stdout_path, server.stderr_path)
+        )
         traceback = "Traceback (most recent call last)" in log_text
         access_record = bool(re.search(r'(?m)^INFO: [0-9.]+:[0-9]+ - "(?:GET|POST) ', log_text))
         exception_lines = [line.strip() for line in log_text.splitlines() if "Error:" in line or "Exception:" in line]
@@ -353,6 +408,110 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
             safe_exception = safe_exception.replace(secret, "[gizlendi]")
         result("--no-access-log / traceback", "anahtar, IP, access satırı ve traceback yok", f"key={API_KEY in log_text}; spoof_ip={FORWARDED_MARKER in log_text}; access={access_record}; traceback={traceback}; errors={safe_exception}", API_KEY not in log_text and FORWARDED_MARKER not in log_text and not access_record and not traceback)
         result("Doğrulama yanıtında iç bilgi yok", "stack trace/yol/anahtar yok", str(error_response_leak), not error_response_leak)
+    finally:
+        server.stop()
+
+
+def audit_legacy_schema(root: Path, scratch: Path) -> None:
+    """Eski NOT NULL şemayı ayrı geçici kopyada HTTP sunucusuyla geçirir."""
+    from storage.sqlite_store import CREATE_TABLE_SQL
+
+    legacy_root = scratch / "legacy-schema-copy"
+    legacy_root.mkdir()
+    archive_repository(legacy_root)
+    config_path = prepare_config(legacy_root, False)
+    config = __import__("tomllib").loads(config_path.read_text(encoding="utf-8"))
+    db_path = Path(config["database_path"])
+
+    old_schema = CREATE_TABLE_SQL
+    old_schema = old_schema.replace("rtt_ms REAL,", "rtt_ms REAL NOT NULL,")
+    old_schema = old_schema.replace("loss_pct REAL,", "loss_pct REAL NOT NULL,")
+    old_schema = old_schema.replace("down_mbps REAL,", "down_mbps REAL NOT NULL,")
+    old_schema = old_schema.replace("up_mbps REAL,", "up_mbps REAL NOT NULL,")
+    old_schema = old_schema.replace(
+        "    is_simulated INTEGER NOT NULL DEFAULT 0 CHECK (is_simulated IN (0, 1)),\n", ""
+    )
+    connection = sqlite3.connect(db_path)
+    try:
+        connection.executescript(old_schema)
+        connection.execute(
+            """INSERT INTO measurements (
+                device_hash, source, ssid, bssid, rssi_dbm, rtt_ms, loss_pct,
+                down_mbps, up_mbps, building, floor, zone, campus_confidence,
+                is_verified, timestamp
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            ("legacy-test-hash", "desktop", None, None, None, 21, 0, 30, 5,
+             "QA", "1", ZONE, 1.0, 1, "2026-11-20T10:00:00+00:00"),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    server = LocalServer(legacy_root, config_path, scratch / "legacy-schema.log")
+    server.start()
+    try:
+        connection = sqlite3.connect(f"file:{db_path.resolve().as_posix()}?mode=ro", uri=True)
+        try:
+            info = {row[1]: row[3] for row in connection.execute("PRAGMA table_info(measurements)")}
+            count = connection.execute("SELECT COUNT(*) FROM measurements").fetchone()[0]
+        finally:
+            connection.close()
+        nullable = all(info.get(name) == 0 for name in ("rtt_ms", "loss_pct", "down_mbps", "up_mbps"))
+        health_status = httpx.get(server.url + "/health", timeout=3).status_code
+        result(
+            "Eski şema geçişi",
+            "NULL metrikler kabul edilir ve mevcut kayıt korunur",
+            f"nullable={nullable}; kayıt_korundu={count == 1}; /health={health_status}",
+            nullable and count == 1 and health_status == 200,
+        )
+    finally:
+        server.stop()
+
+
+def audit_locked_database(root: Path, scratch: Path) -> None:
+    """DB kilitliyken POST davranışını ölçer; tüm kaynaklar geçicidir."""
+    locked_root = scratch / "locked-db-copy"
+    locked_root.mkdir()
+    archive_repository(locked_root)
+    config_path = prepare_config(locked_root, False)
+    config = __import__("tomllib").loads(config_path.read_text(encoding="utf-8"))
+    db_path = Path(config["database_path"])
+    server = LocalServer(locked_root, config_path, scratch / "locked-db.log")
+    server.start()
+    connection = sqlite3.connect(db_path, timeout=1, isolation_level=None)
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        started = time.perf_counter()
+        try:
+            response = httpx.post(
+                f"{server.url}/measurements",
+                json=payload(device_hash="locked-db-audit"),
+                headers={"X-API-Key": API_KEY},
+                timeout=8,
+            )
+            status = response.status_code
+            body = response.text
+        except httpx.HTTPError as error:
+            status = type(error).__name__
+            body = ""
+        elapsed = time.perf_counter() - started
+        exposed = any(
+            marker in body.casefold()
+            for marker in ("traceback", str(locked_root).casefold(), API_KEY.casefold())
+        )
+        expected_retryable = status == 503 and "yeniden deneyin" in body.casefold()
+        result(
+            "DB kilitliyken POST",
+            "503 anlaşılır yeniden dene yanıtı",
+            f"durum={status}; süre={elapsed:.2f}s; yanıtta_iç_bilgi={exposed}",
+            expected_retryable and not exposed,
+        )
+    finally:
+        connection.rollback()
+        connection.close()
+    try:
+        health = httpx.get(f"{server.url}/health", timeout=3)
+        result("Kilit bırakılınca sunucu sağlığı", "200", str(health.status_code))
     finally:
         server.stop()
 
@@ -375,6 +534,8 @@ def main() -> None:
         run_http_audit(clean, False, scratch)
         # dev_mode=true akışını ayrı süreç ve aynı geçici kopya DB'siyle dener.
         run_http_audit(clean, True, scratch)
+        audit_legacy_schema(clean, scratch)
+        audit_locked_database(clean, scratch)
         print("Geçici sunucular ve çalışma kopyası kapanışta temizlendi.")
         failures = sum(status != "BEKLENDİ" for _, status in AUDIT_RESULTS)
         print(f"HTTP denetim özeti: {len(AUDIT_RESULTS) - failures} geçti, {failures} bulgu/farklı.")

@@ -134,6 +134,22 @@ class TestValidationAndSanitization:
         assert '"nan"' in content
         json.loads(content, parse_constant=lambda value: (_ for _ in ()).throw(ValueError(value)))
 
+    def test_database_lock_returns_retryable_service_unavailable(self, isolated_app):
+        cfg, _, _ = isolated_app
+        model = MeasurementCreate(device_hash="lock-test", zone=cfg["zones"][0])
+        database_busy = type("OperationalError", (Exception,), {})
+        locked_store = SimpleNamespace(
+            insert_measurement=lambda record: (_ for _ in ()).throw(
+                database_busy("database is locked")
+            )
+        )
+        with patch("backend.main.get_store", return_value=locked_store):
+            with pytest.raises(HTTPException) as error:
+                create_measurement(model, _fake_request(), cfg["api_key"])
+        assert error.value.status_code == 503
+        assert error.value.headers == {"Retry-After": "1"}
+        assert "yeniden deneyin" in error.value.detail
+
     def test_unknown_extra_field_rejected(self, isolated_app):
         cfg, _, _ = isolated_app
         with pytest.raises(ValidationError):

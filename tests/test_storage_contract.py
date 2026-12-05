@@ -214,6 +214,9 @@ class TestArchitectureRules:
             rel_parts = py_file.relative_to(project_root).parts
             if "venv" in rel_parts or ".venv" in rel_parts:
                 continue
+            if rel_parts[:2] == ("tools", "qa"):
+                # QA araçları geçici DB şeması ve kilit davranışını doğrudan sınar.
+                continue
             if rel_parts[0] == "storage":
                 continue
 

@@ -100,6 +100,24 @@ def main() -> None:
             f"elapsed={time.perf_counter() - started:.2f}s; DB=temp"
         )
 
+        # AppTest panel betiğini de çalıştırır; tarayıcı veya dış servis gerekmez.
+        try:
+            from streamlit.testing.v1 import AppTest
+
+            started = time.perf_counter()
+            app_test = AppTest.from_file(str(project_root / "dashboard" / "app.py"))
+            app_test.run(timeout=90)
+            elapsed = time.perf_counter() - started
+            print(
+                f"50k satırlı panel AppTest: elapsed={elapsed:.2f}s; "
+                f"exceptions={len(app_test.exception)}; DB=temp"
+            )
+            if app_test.exception:
+                raise RuntimeError("Panel AppTest Streamlit exception üretti.")
+        except Exception as error:
+            print(f"50k satırlı panel AppTest: doğrulanamadı ({type(error).__name__}: {error})")
+            raise
+
         # WAL'da yazılmamış işlem varken okuma son commit edilmiş görünümü alır.
         with store._write_connection() as writer:
             writer.execute(

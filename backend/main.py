@@ -289,8 +289,18 @@ def create_measurement(
         store = get_store()
         record_id = store.insert_measurement(record)
         return {"status": "created", "id": record_id}
-    except Exception:
-        raise HTTPException(status_code=500, detail="Kayıt sırasında sunucu iç hatası oluştu.")
+    except Exception as error:
+        is_database_lock = (
+            error.__class__.__name__ == "OperationalError"
+            and ("locked" in str(error).casefold() or "busy" in str(error).casefold())
+        )
+        if is_database_lock:
+            raise HTTPException(
+                status_code=503,
+                detail="Veritabanı şu anda yoğun. Lütfen kısa süre sonra yeniden deneyin.",
+                headers={"Retry-After": "1"},
+            ) from error
+        raise HTTPException(status_code=500, detail="Kayıt sırasında sunucu iç hatası oluştu.") from error
 
 
 @app.get("/measurements")
