@@ -206,3 +206,13 @@ class TestContractAlignment:
             "building", "floor", "zone", "is_simulated", "timestamp",
         }
         assert client_fields.issubset(model_fields)
+
+
+class TestConftestIsolation:
+    def test_netnabiz_config_is_cleared_by_conftest(self):
+        import os
+        # conftest.py her test başlamadan önce NETNABIZ_CONFIG'i temizler
+        assert "NETNABIZ_CONFIG" not in os.environ
+        cfg = load_config()
+        assert isinstance(cfg.get("zones"), list) and len(cfg["zones"]) > 0
+

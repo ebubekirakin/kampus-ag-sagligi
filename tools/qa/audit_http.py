@@ -87,7 +87,7 @@ class LocalServer:
             stdout=self.log,
             stderr=subprocess.STDOUT,
         )
-        deadline = time.monotonic() + 20
+        deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             if self.process.poll() is not None:
                 raise RuntimeError(f"Sunucu erken kapandı; günlük: {self.log_path}")
@@ -98,7 +98,7 @@ class LocalServer:
                 time.sleep(0.1)
         self.stop()
         log_text = self.log_path.read_text(encoding="utf-8", errors="replace")
-        raise TimeoutError(f"Geçici API 20 saniye içinde başlamadı. Günlük: {log_text[-3000:]}")
+        raise TimeoutError(f"Geçici API 30 saniye içinde başlamadı. Günlük (stdout/stderr): {log_text[-3000:]}")
 
     def stop(self) -> None:
         if self.process is not None and self.process.poll() is None:
@@ -208,6 +208,7 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         result("İlk POST sonrası liste", "200 ve en az 3 kayıt", f"{initial.status_code}; {len(initial_rows)} kayıt", initial.status_code == 200 and len(initial_rows) >= 3)
         result("HMAC / ham device ID", "HMAC saklı; ham marker yok", "uygun" if client_row and client_row.get("device_hash") != DEVICE_ID and DEVICE_ID not in str(initial_rows) else "uygunsuz", bool(client_row) and client_row.get("device_hash") != DEVICE_ID and DEVICE_ID not in str(initial_rows))
         expected_confidence = 1.0 if dev_mode else 0.0
+        result("Localhost gerçek istek güven skoru", f"{expected_confidence} / {int(expected_confidence)}", f"{client_row.get('campus_confidence')}/{client_row.get('is_verified')}", client_row.get("campus_confidence") == expected_confidence and client_row.get("is_verified") == int(expected_confidence))
         result("Sahte Forwarded IP", f"{expected_confidence} / {int(expected_confidence)}", f"{spoof_row.get('campus_confidence')}/{spoof_row.get('is_verified')}", spoof_row.get("campus_confidence") == expected_confidence and spoof_row.get("is_verified") == int(expected_confidence))
         result("Simüle güven skorunu koruma", "0.15/0", f"{sim_rows[0].get('campus_confidence')}/{sim_rows[0].get('is_verified')}" if sim_rows else "kayıt yok", bool(sim_rows) and sim_rows[0].get("campus_confidence") == 0.15 and sim_rows[0].get("is_verified") == 0)
         result("API anahtarı ve Forwarded IP DB yanıtında yok", "yok", "yok" if API_KEY not in str(initial_rows) and FORWARDED_MARKER not in str(initial_rows) else "SIZDI", API_KEY not in str(initial_rows) and FORWARDED_MARKER not in str(initial_rows))
@@ -308,8 +309,10 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
 
         huge_zone = httpx.post(f"{url}/measurements", json=payload(zone="Z" * 1_000_000), headers=auth, timeout=10)
         huge_ssid = httpx.post(f"{url}/measurements", json=payload(device_hash="large-ssid", ssid="S" * 1_000_000), headers=auth, timeout=10)
+        huge_body = httpx.post(f"{url}/measurements", content=b"{" + b" " * 5_000_000 + b"}", headers={**auth, "Content-Type": "application/json"}, timeout=10)
         result("1 MB zone", "422", str(huge_zone.status_code))
         result("1 MB SSID", "422", str(huge_ssid.status_code))
+        result("5 MB gövde", "422 veya 413", str(huge_body.status_code), huge_body.status_code in (413, 422))
 
         injection = "' OR 1=1 -- <script>x</script>\nline2"
         inj = httpx.post(
