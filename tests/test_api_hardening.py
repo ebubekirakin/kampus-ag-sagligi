@@ -136,7 +136,7 @@ class TestValidationAndSanitization:
 
     def test_database_lock_returns_retryable_service_unavailable(self, isolated_app):
         cfg, _, _ = isolated_app
-        model = MeasurementCreate(device_hash="lock-test", zone=cfg["zones"][0])
+        model = MeasurementCreate(device_hash="lock-test", zone=cfg["zones"][0], rtt_ms=15.0)
         database_busy = type("OperationalError", (Exception,), {})
         locked_store = SimpleNamespace(
             insert_measurement=lambda record: (_ for _ in ()).throw(
@@ -153,7 +153,22 @@ class TestValidationAndSanitization:
     def test_unknown_extra_field_rejected(self, isolated_app):
         cfg, _, _ = isolated_app
         with pytest.raises(ValidationError):
-            MeasurementCreate(device_hash="h1", zone=cfg["zones"][0], unexpected_extra=123)
+            MeasurementCreate(device_hash="h1", zone=cfg["zones"][0], rtt_ms=20.0, unexpected_extra=123)
+
+    def test_empty_network_metrics_rejected_and_partial_accepted(self, isolated_app):
+        cfg, _, _ = isolated_app
+        zone = cfg["zones"][0]
+        # Dört ağ ölçümü de boşken reddedilir (422)
+        with pytest.raises(ValidationError, match="En az bir ağ ölçümü"):
+            MeasurementCreate(device_hash="h1", zone=zone)
+        with pytest.raises(ValidationError, match="En az bir ağ ölçümü"):
+            MeasurementCreate(device_hash="h1", zone=zone, is_simulated=1)
+
+        # Yalnızca biri doluysa kabul edilir ve kaydedilir (201)
+        partial = MeasurementCreate(device_hash="h1", zone=zone, down_mbps=12.5)
+        res = create_measurement(partial, _fake_request(), cfg["api_key"])
+        assert res["status"] == "created"
+
 
 
 class TestSimulatorWriteAuthorization:
@@ -176,8 +191,8 @@ class TestSimulatorWriteAuthorization:
     def test_simulator_key_authorization_rules(self, sim_app):
         cfg, cfg_copy = sim_app
         zone = cfg["zones"][0]
-        sim_model = MeasurementCreate(device_hash="h1", zone=zone, is_simulated=1)
-        real_model = MeasurementCreate(device_hash="h1", zone=zone, is_simulated=0)
+        sim_model = MeasurementCreate(device_hash="h1", zone=zone, rtt_ms=20.0, is_simulated=1)
+        real_model = MeasurementCreate(device_hash="h1", zone=zone, rtt_ms=20.0, is_simulated=0)
 
         # Normal api_key ile is_simulated=1 -> 403
         with pytest.raises(HTTPException) as exc1:

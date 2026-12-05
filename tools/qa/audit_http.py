@@ -20,6 +20,8 @@ import httpx
 
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 API_KEY = "qa-local-api-key-2026"
 SIMULATOR_API_KEY = "qa-local-simulator-key-2026"
 DEVICE_ID = "qa-device-raw-marker"
@@ -214,14 +216,14 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
             f"{url}/measurements",
             json=payload(
                 device_hash="wifi-unavailable-marker", ssid=None, bssid=None,
-                rssi_dbm=None, rtt_ms=None, loss_pct=None,
+                rssi_dbm=None, rtt_ms=15.0, loss_pct=None,
                 down_mbps=None, up_mbps=None,
             ),
             headers=auth,
             timeout=5,
         )
         result(
-            "Wi-Fi ölçüm alanları boş gerçek POST",
+            "Wi-Fi alanları boş (en az 1 ağ ölçümü dolu) gerçek POST",
             "201; dev_mode=false localhost doğrulanmamış",
             str(wifi_missing.status_code),
             wifi_missing.status_code == 201,
@@ -251,13 +253,14 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
             "Wi-Fi alanları boş sunucu doğrulaması",
             "dev_mode=false -> 0.0 / 0; dev_mode=true -> 1.0 / 1 (localhost politikası)",
             f"{wifi_row.get('campus_confidence')}/{wifi_row.get('is_verified')}; "
-            f"metrics_empty={all(wifi_row.get(key) is None for key in ('ssid','bssid','rssi_dbm','rtt_ms','loss_pct','down_mbps','up_mbps'))}",
+            f"wifi_empty={all(wifi_row.get(key) is None for key in ('ssid','bssid','rssi_dbm'))}",
             bool(wifi_row)
             and wifi_row.get("campus_confidence") == expected_confidence
             and wifi_row.get("is_verified") == int(expected_confidence)
             and all(wifi_row.get(key) is None for key in (
-                "ssid", "bssid", "rssi_dbm", "rtt_ms", "loss_pct", "down_mbps", "up_mbps"
-            )),
+                "ssid", "bssid", "rssi_dbm"
+            ))
+            and wifi_row.get("rtt_ms") == 15.0,
         )
         result("Simüle güven skorunu koruma", "0.15/0", f"{sim_rows[0].get('campus_confidence')}/{sim_rows[0].get('is_verified')}" if sim_rows else "kayıt yok", bool(sim_rows) and sim_rows[0].get("campus_confidence") == 0.15 and sim_rows[0].get("is_verified") == 0)
         result("API anahtarı ve Forwarded IP DB yanıtında yok", "yok", "yok" if API_KEY not in str(initial_rows) and FORWARDED_MARKER not in str(initial_rows) else "SIZDI", API_KEY not in str(initial_rows) and FORWARDED_MARKER not in str(initial_rows))
@@ -352,6 +355,13 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
 
         extra = httpx.post(f"{url}/measurements", json=payload(unexpected="ignored"), headers=auth, timeout=5)
         result("Beklenmeyen JSON alanı", "422", str(extra.status_code), extra.status_code == 422)
+        all_empty = httpx.post(
+            f"{url}/measurements",
+            json=payload(rtt_ms=None, loss_pct=None, down_mbps=None, up_mbps=None),
+            headers=auth,
+            timeout=5,
+        )
+        result("Tüm ağ ölçümleri boş", "422", str(all_empty.status_code), all_empty.status_code == 422)
         malformed = httpx.post(f"{url}/measurements", content="{bad", headers={**auth, "Content-Type": "application/json"}, timeout=5)
         result("Bozuk JSON", "422", str(malformed.status_code))
         wrong_type = httpx.post(f"{url}/measurements", content=json.dumps(payload()), headers={**auth, "Content-Type": "text/plain"}, timeout=5)

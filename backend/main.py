@@ -14,7 +14,7 @@ from typing import Literal, Optional
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 from backend.config import load_config
@@ -113,6 +113,20 @@ class MeasurementCreate(BaseModel):
             raise ValueError("Ölçüm zamanı gelecekte 5 dakikadan fazla ileri olamaz.")
 
         return utc_dt.isoformat()
+
+    @model_validator(mode="after")
+    def validate_at_least_one_metric(self) -> "MeasurementCreate":
+        """Gecikme, kayıp, indirme veya yükleme alanlarından en az biri dolu olmalıdır."""
+        if (
+            self.rtt_ms is None
+            and self.loss_pct is None
+            and self.down_mbps is None
+            and self.up_mbps is None
+        ):
+            raise ValueError(
+                "En az bir ağ ölçümü (rtt_ms, loss_pct, down_mbps veya up_mbps) doldurulmalıdır."
+            )
+        return self
 
 
 def hash_device_id(device_hash: str, salt: str) -> str:

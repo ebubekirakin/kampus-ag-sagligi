@@ -39,10 +39,10 @@ def parse_netsh_output(raw_output: str) -> dict:
         key = parts[0].strip()
         val = parts[1].strip()
 
-        # SSID ve BSSID satırlarını kesin eşleşmeyle ayır
+        # SSID, BSSID ve AP BSSID satırlarını satır başı anahtarıyla kesin ayır
         if key.upper() == "SSID":
             result["ssid"] = val if val else None
-        elif key.upper() == "BSSID":
+        elif key.upper() in ("BSSID", "AP BSSID"):
             result["bssid"] = val if val else None
         elif key.lower() in ("state", "durum"):
             state_was_present = True

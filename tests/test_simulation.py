@@ -172,7 +172,7 @@ class TestBackendEndpoints(unittest.TestCase):
                                 device_hash="test-hash",
                                 rtt_ms=None,
                                 loss_pct=None,
-                                down_mbps=None,
+                                down_mbps=25.0,
                                 up_mbps=None,
                                 zone=valid_zone,
                             )

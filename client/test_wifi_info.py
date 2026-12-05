@@ -149,6 +149,33 @@ class TestWifiInfo(unittest.TestCase):
         self.assertFalse(result["connected"])
         self.assertIn("Konum", output.getvalue())
 
+    def test_ap_bssid_and_ssid_do_not_collide(self):
+        """Windows 11'deki 'AP BSSID' biçimini okur ve 'SSID' ile karıştırmaz."""
+        sample_en = (
+            "    State                  : connected\n"
+            "    SSID                   : TestAg\n"
+            "    AP BSSID               : aa:bb:cc:dd:ee:ff\n"
+            "    Signal                 : 80%\n"
+        )
+        res_en = parse_netsh_output(sample_en)
+        self.assertTrue(res_en["connected"])
+        self.assertEqual(res_en["ssid"], "TestAg")
+        self.assertEqual(res_en["bssid"], "aa:bb:cc:dd:ee:ff")
+        self.assertEqual(res_en["rssi_dbm"], -60.0)
+
+        sample_tr = (
+            "    Durum                  : bağlı\n"
+            "    SSID                   : TestAg\n"
+            "    AP BSSID               : aa:bb:cc:dd:ee:ff\n"
+            "    Sinyal                 : %70\n"
+        )
+        res_tr = parse_netsh_output(sample_tr)
+        self.assertTrue(res_tr["connected"])
+        self.assertEqual(res_tr["ssid"], "TestAg")
+        self.assertEqual(res_tr["bssid"], "aa:bb:cc:dd:ee:ff")
+        self.assertEqual(res_tr["rssi_dbm"], -65.0)
+
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -59,6 +59,7 @@ class TestServerSecurity(unittest.TestCase):
         payload = {
             "device_hash": "client-device-hash",
             "source": "desktop",
+            "rtt_ms": 20.0,
             "zone": self.valid_zone,
             "is_simulated": 0,
             "campus_confidence": 1.0,

@@ -268,6 +268,11 @@ def perform_single_measurement(
     print(f"  SSID: {wifi.get('ssid') or 'Bağlı Değil'} | BSSID: {wifi.get('bssid') or 'Yok'}")
     print("-" * 65)
 
+    # Ağ ölçümlerinin hiçbiri alınamadıysa sunucuya ve kuyruğa yazma
+    if all(net.get(field) is None for field in ("rtt_ms", "loss_pct", "down_mbps", "up_mbps")):
+        print("  [!] Hiçbir ağ ölçümü alınamadı, kayıt gönderilmedi.")
+        return
+
     # 3. Sunucuya gönder
     headers = {"Content-Type": "application/json", "X-API-Key": api_key}
     try:
