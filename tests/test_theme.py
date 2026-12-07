@@ -34,6 +34,14 @@ def test_all_components_return_html_without_script_or_external_urls():
     assert "xmlns" not in combined
 
 
+def test_manager_tabs_can_scroll_on_narrow_screens():
+    css = theme.inject_css()
+    assert '[data-testid="stTabs"] [role="tablist"]' in css
+    assert "overflow-x:auto" in css
+    assert "flex:0 0 auto" in css
+    assert "white-space:nowrap" in css
+
+
 @pytest.mark.parametrize("component", [
     lambda value: theme.hero(value, "Alt", "real", 70),
     lambda value: theme.zone_card(value, 70, 30, 20, 5),

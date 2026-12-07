@@ -39,6 +39,7 @@ etiketi de kullanılır.
 - Animasyonlar kısa ve hafiftir; `prefers-reduced-motion` açık olduğunda
   hareketler kapatılır.
 - Kartlar dar ekranlarda `auto-fit` ızgarasıyla alt alta akar.
+- Yönetici sekmeleri dar ekranda yatay kaydırılabilir; sekme adları bölünmez.
 
 Yeni görsel bileşen gerekiyorsa önce `dashboard/theme.py` içindeki mevcut
 fonksiyonlar genişletilir; sayfalara ayrı, tekrarlanan CSS eklenmez.
