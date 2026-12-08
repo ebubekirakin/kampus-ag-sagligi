@@ -15,7 +15,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
-from tools.qa.audit_http import LocalServer
+from tools.qa.audit_http import LocalServer, unused_port
 
 API_KEY = "qa-real-api-key"
 ZONES = ["Prova Bina A 1. kat Bolge", "Prova Bina B 2. kat Bolge", "Prova Bina C Zemin Kat Bolge"]
@@ -87,19 +87,38 @@ min_samples = 20
 
             output_files = [ROOT / "data" / "analysis_summary.json", ROOT / "data" / "ap_alias_map.json"]
             previous = {path: path.read_bytes() if path.exists() else None for path in output_files}
+            analysis_output = scratch / "analysis-output"
+            analysis_output.mkdir()
             env["NETNABIZ_CONFIG"] = str(config_path)
+            env["NETNABIZ_QA_OUTPUT_DIR"] = str(analysis_output)
             try:
-                analysis = subprocess.run([sys.executable, "-m", "analytics.run", "--data", "real"],
+                analysis_code = (
+                    "import os; from pathlib import Path; import analytics.summary as summary; "
+                    "summary.BASE_DIR = Path(os.environ['NETNABIZ_QA_OUTPUT_DIR']); "
+                    "from analytics.run import main; main()"
+                )
+                analysis = subprocess.run([sys.executable, "-c", analysis_code, "--data", "real"],
                                           cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
                 print("--- ANALYTICS OUTPUT ---\n" + analysis.stdout + analysis.stderr)
-                if analysis.returncode != 0 or "240" not in analysis.stdout:
+                project_files_unchanged = all(
+                    (path.read_bytes() if path.exists() else None) == content
+                    for path, content in previous.items()
+                )
+                temp_outputs_exist = all(
+                    (analysis_output / "data" / name).exists()
+                    for name in ("analysis_summary.json", "ap_alias_map.json")
+                )
+                print(f"ANALYSIS_OUTPUT_TEMPORARY: {temp_outputs_exist}; PROJECT_DATA_UNCHANGED: {project_files_unchanged}")
+                if analysis.returncode != 0 or "240" not in analysis.stdout or not project_files_unchanged or not temp_outputs_exist:
                     raise RuntimeError("real analizi başarısız veya 240 doğrulanmış kayıt görünmüyor.")
             finally:
                 for path, content in previous.items():
-                    if content is None:
-                        path.unlink(missing_ok=True)
-                    else:
-                        path.write_bytes(content)
+                    current = path.read_bytes() if path.exists() else None
+                    if current != content:
+                        if content is None:
+                            path.unlink(missing_ok=True)
+                        else:
+                            path.write_bytes(content)
 
             port = unused_port()
             panel_log = scratch / "panel.log"
