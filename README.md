@@ -75,6 +75,27 @@ python -m client.main --repeat 1
 
 İstemci tekrarlarını `--repeat 5 --interval 60` ile ayarlayabilirsin. Gerçek ölçümleri `/docs` içindeki `GET /measurements` isteğinde `is_simulated=0` filtresi ve `X-API-Key` başlığıyla görüntüle. `GET /zones` bölge isimleri içerdiğinden anahtarsız kalır.
 
+## Gerçek veri toplama
+
+Gerçek ortam için ayrı ayar dosyası kopyala ve kendi gizli değerlerini, bölge adlarını ve kampüs SSID'lerini düzenle:
+
+```powershell
+Copy-Item config.real.example.toml config.real.toml
+notepad config.real.toml
+$env:NETNABIZ_CONFIG = "config.real.toml"
+uvicorn backend.main:app --reload --no-access-log --no-proxy-headers
+```
+
+Yeni bir PowerShell penceresinde istemcinin `client/client_config.toml` içindeki sunucu adresini ve `api_key` değerini gerçek sunucu ayarlarıyla aynı yap; istemci açık sunucudan `GET /zones` ile bölge listesini çeker, sunucu kapalıysa yerel yedek listeye düşer. Bu nedenle sunucudaki ve yerel yedek listedeki bölgelerin aynı olması gerekir. İstemciyi örneğin `python -m client.main --repeat 5 --interval 300` ile çalıştır; her ölçüm yaklaşık 7 MB trafik kullanabilir. Analiz ve panel için ilgili PowerShell pencerelerinde aynı gerçek config yolunu seç:
+
+```powershell
+$env:NETNABIZ_CONFIG = "config.real.toml"
+python -m analytics.run --data real
+streamlit run dashboard/app.py
+```
+
+`verification_mode = "ssid"` istemcinin SSID beyanına dayanır ve aynı isimli erişim noktasıyla taklit edilebilir; yalnızca güvenilen toplayıcılarla prototipte kullan. Gerçek dağıtımda `verification_mode = "ip"` ve kuruma ait `campus_ip_ranges` tercih edilmelidir.
+
 ## Analizi çalıştırma
 
 Doğrulanmış simüle veriyi analiz etmek için:

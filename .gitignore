@@ -8,8 +8,10 @@ data/llm_eval/
 *.db-wal
 *.db-shm
 data/loadtest.db*
+data/real.db*
 data/loadtest_tmp_*/
 config.toml
+config.real.toml
 !.streamlit/config.toml
 data/raw/
 .env

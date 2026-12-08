@@ -1,0 +1,23 @@
+# Gerçek ortam için bu dosyayı config.real.toml adıyla kopyalayın.
+# Örnek sır değerlerini çalıştırmadan önce kendinize özel değerlerle değiştirin.
+database_path = "data/real.db"
+verification_mode = "ssid"
+campus_ssids = [] # Kendi kampüs ağ adlarınızı buraya yazın; SSID modu beyana dayanır.
+hash_salt = "ORNEK_HASH_SALTINI_DEGISTIRIN"
+api_key = "ORNEK_API_ANAHTARINI_DEGISTIRIN"
+campus_ip_ranges = []
+dev_mode = false
+# Aşağıdaki yer tutucuları kendi kampüsünüzün bina/kat/bölge adlarıyla değiştirin.
+zones = [
+  "Ornek Bina 1. kat Ornek Bolge",
+  "Ornek Bina Zemin Kat Ornek Bolge",
+]
+
+[storage]
+backend = "sqlite"
+busy_timeout_ms = 5000
+wal_mode = true
+
+[analytics]
+utc_offset_hours = 3
+min_samples = 20
