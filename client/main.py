@@ -186,9 +186,11 @@ def send_pending_measurements(server_url: str, api_key: str, debug: bool = False
             resp = httpx.post(f"{server_url}/measurements", json=payload, headers=headers, timeout=5.0)
             if resp.status_code in (200, 201):
                 sent_count += 1
-            else:
+            elif resp.status_code >= 500:
                 still_pending.append(line)
-        except Exception:
+            else:
+                explain_client_rejection(resp.status_code)
+        except httpx.RequestError:
             still_pending.append(line)
 
     if still_pending:
@@ -208,6 +210,18 @@ def save_pending_measurement(payload: dict):
     print("  [!] Sunucuya ulaşılamadı. Ölçüm 'client/pending.jsonl' dosyasına kaydedildi (kuyruk).")
 
 
+def explain_client_rejection(status_code: int) -> None:
+    """İstemci isteğinin sunucu tarafından reddedilme nedenini açıklar."""
+    if status_code == 401:
+        print("  [!] API anahtarı client_config.toml ile sunucu config'inde aynı olmalı.")
+    elif status_code == 403:
+        print("  [!] Sunucu bu ölçüm türü için istemciye yazma izni vermedi; ayar anahtarlarını kontrol edin.")
+    elif status_code == 422:
+        print("  [!] Ölçüm sunucu doğrulamasından geçmedi; bölge ve ölçüm alanlarını kontrol edin.")
+    else:
+        print(f"  [!] Sunucu isteği reddetti ({status_code}); ölçüm kuyruğa alınmadı.")
+
+
 def perform_single_measurement(
     config: dict,
     zone: str,
@@ -225,6 +239,12 @@ def perform_single_measurement(
     # 1. Wi-Fi bilgilerini oku
     print("[1/2] Wi-Fi bağdaştırıcı bilgileri taranıyor...")
     wifi = get_wifi_info(debug=debug)
+
+    known_ssids = config.get("campus_ssids", [])
+    if not known_ssids:
+        print("  [!] campus_ssids ayarı boş.")
+    elif wifi.get("ssid") and wifi["ssid"] not in known_ssids:
+        print("  [!] Bu ağ kampüs ağı listesinde değil; ölçüm doğrulanmamış sayılacak.")
 
     # 2. Ağ performansını test et
     print("[2/2] Gecikme, paket kaybı ve hız testleri yapılıyor...")
@@ -279,10 +299,12 @@ def perform_single_measurement(
         resp = httpx.post(f"{server_url}/measurements", json=payload, headers=headers, timeout=5.0)
         if resp.status_code in (200, 201):
             print(f"  [+] Ölçüm sunucuya kaydedildi (ID: {resp.json().get('id')})")
-        else:
+        elif resp.status_code >= 500:
             print(f"  [!] Sunucu hata döndürdü ({resp.status_code}): {resp.text}")
             save_pending_measurement(payload)
-    except Exception as exc:
+        else:
+            explain_client_rejection(resp.status_code)
+    except httpx.RequestError as exc:
         if debug:
             print(f"  [DEBUG Bağlantı Hatası] {exc}")
         save_pending_measurement(payload)

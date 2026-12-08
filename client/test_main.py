@@ -120,5 +120,84 @@ class TestClientState(unittest.TestCase):
                     output.getvalue(),
                 )
 
+    def test_non_campus_ssid_warns_before_measurement_and_still_sends(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = {"server_url": "http://127.0.0.1:8000", "api_key": "k", "campus_ssids": ["KampusAg"]}
+            wifi = {"connected": True, "ssid": "YurtAg", "bssid": None, "rssi_dbm": None}
+            response = Mock(status_code=201)
+            response.json.return_value = {"id": 1}
+            with (
+                patch.object(client_main, "CLIENT_DIR", Path(directory)),
+                patch("client.main.get_wifi_info", return_value=wifi),
+                patch("client.main.run_network_tests", return_value={"rtt_ms": 12.0, "loss_pct": None, "down_mbps": None, "up_mbps": None}) as measure,
+                patch("client.main.httpx.post", return_value=response) as post,
+            ):
+                output = StringIO()
+                with redirect_stdout(output):
+                    client_main.perform_single_measurement(config, "Kütüphane 1. kat Okuma salonu", "hash")
+            self.assertIn("Bu ağ kampüs ağı listesinde değil", output.getvalue())
+            measure.assert_called_once()
+            post.assert_called_once()
+
+    def test_empty_campus_ssid_list_warns(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = {"server_url": "http://127.0.0.1:8000", "api_key": "k", "campus_ssids": []}
+            with (
+                patch.object(client_main, "CLIENT_DIR", Path(directory)),
+                patch("client.main.get_wifi_info", return_value={"connected": False}),
+                patch("client.main.run_network_tests", return_value={"rtt_ms": None, "loss_pct": None, "down_mbps": None, "up_mbps": None}),
+            ):
+                output = StringIO()
+                with redirect_stdout(output):
+                    client_main.perform_single_measurement(config, "Kütüphane 1. kat Okuma salonu", "hash")
+            self.assertIn("campus_ssids ayarı boş", output.getvalue())
+
+    def test_client_rejections_do_not_enter_pending_queue(self):
+        cases = ((401, "API anahtarı"), (403, "yazma izni"), (422, "doğrulamasından"))
+        for status, message in cases:
+            with self.subTest(status=status), tempfile.TemporaryDirectory() as directory:
+                config = {"server_url": "http://127.0.0.1:8000", "api_key": "k", "campus_ssids": ["TestAg"]}
+                wifi = {"connected": True, "ssid": "TestAg", "bssid": None, "rssi_dbm": None}
+                response = Mock(status_code=status, text="rejected")
+                with (
+                    patch.object(client_main, "CLIENT_DIR", Path(directory)),
+                    patch("client.main.get_wifi_info", return_value=wifi),
+                    patch("client.main.run_network_tests", return_value={"rtt_ms": 12.0, "loss_pct": None, "down_mbps": None, "up_mbps": None}),
+                    patch("client.main.httpx.post", return_value=response),
+                ):
+                    output = StringIO()
+                    with redirect_stdout(output):
+                        client_main.perform_single_measurement(config, "Kütüphane 1. kat Okuma salonu", "hash")
+                self.assertIn(message, output.getvalue())
+                self.assertFalse((Path(directory) / "pending.jsonl").exists())
+
+    def test_server_503_is_queued(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = {"server_url": "http://127.0.0.1:8000", "api_key": "k", "campus_ssids": ["TestAg"]}
+            wifi = {"connected": True, "ssid": "TestAg", "bssid": None, "rssi_dbm": None}
+            with (
+                patch.object(client_main, "CLIENT_DIR", Path(directory)),
+                patch("client.main.get_wifi_info", return_value=wifi),
+                patch("client.main.run_network_tests", return_value={"rtt_ms": 12.0, "loss_pct": None, "down_mbps": None, "up_mbps": None}),
+                patch("client.main.httpx.post", return_value=Mock(status_code=503, text="busy")),
+            ):
+                with redirect_stdout(StringIO()):
+                    client_main.perform_single_measurement(config, "Kütüphane 1. kat Okuma salonu", "hash")
+            self.assertTrue((Path(directory) / "pending.jsonl").exists())
+
+    def test_network_error_is_queued(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = {"server_url": "http://127.0.0.1:8000", "api_key": "k", "campus_ssids": ["TestAg"]}
+            wifi = {"connected": True, "ssid": "TestAg", "bssid": None, "rssi_dbm": None}
+            with (
+                patch.object(client_main, "CLIENT_DIR", Path(directory)),
+                patch("client.main.get_wifi_info", return_value=wifi),
+                patch("client.main.run_network_tests", return_value={"rtt_ms": 12.0, "loss_pct": None, "down_mbps": None, "up_mbps": None}),
+                patch("client.main.httpx.post", side_effect=client_main.httpx.ConnectError("offline")),
+            ):
+                with redirect_stdout(StringIO()):
+                    client_main.perform_single_measurement(config, "Kütüphane 1. kat Okuma salonu", "hash")
+            self.assertTrue((Path(directory) / "pending.jsonl").exists())
+
 if __name__ == "__main__":
     unittest.main()

@@ -175,6 +175,19 @@ class TestWifiInfo(unittest.TestCase):
         self.assertEqual(res_tr["bssid"], "aa:bb:cc:dd:ee:ff")
         self.assertEqual(res_tr["rssi_dbm"], -65.0)
 
+    def test_direct_rssi_value_takes_precedence_over_percentage(self):
+        result = parse_netsh_output(
+            "State: connected\nSSID: TestAg\nAP BSSID: aa:bb:cc:dd:ee:ff\n"
+            "Signal: 80%\nRssi: -53"
+        )
+        self.assertEqual(result["rssi_dbm"], -53.0)
+
+    def test_percentage_is_used_when_rssi_is_missing_or_invalid(self):
+        missing = parse_netsh_output("State: connected\nSSID: TestAg\nSignal: 80%")
+        invalid = parse_netsh_output("State: connected\nSSID: TestAg\nSignal: 80%\nRssi: bilinmiyor")
+        self.assertEqual(missing["rssi_dbm"], -60.0)
+        self.assertEqual(invalid["rssi_dbm"], -60.0)
+
 
 
 if __name__ == "__main__":

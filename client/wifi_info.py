@@ -16,6 +16,7 @@ def parse_netsh_output(raw_output: str) -> dict:
     İngilizce ve Türkçe alan adlarını destekler.
     
     Not: dBm hesabı 'yüzde / 2 - 100' formülüyle hesaplanan YAKLAŞIK bir değerdir.
+    Rssi satırı bulunursa doğrudan dBm kullanılır; yoksa bu yaklaşık dönüşüm kullanılır.
     """
     result = {
         "connected": False,
@@ -30,6 +31,7 @@ def parse_netsh_output(raw_output: str) -> dict:
         return result
 
     state_was_present = False
+    direct_rssi = None
 
     for line in raw_output.splitlines():
         if ":" not in line:
@@ -59,6 +61,13 @@ def parse_netsh_output(raw_output: str) -> dict:
                 result["rssi_dbm"] = round((pct / 2.0) - 100.0, 1)
             except ValueError:
                 pass
+        elif key.casefold() == "rssi":
+            try:
+                parsed_rssi = float(val.split()[0])
+                if -120.0 <= parsed_rssi <= 0.0:
+                    direct_rssi = parsed_rssi
+            except (ValueError, IndexError):
+                pass
 
     # Bazı Windows sürümleri durum satırını vermeyebilir; açıkça kopuk demediyse SSID kullan.
     if not state_was_present and result["ssid"]:
@@ -70,6 +79,9 @@ def parse_netsh_output(raw_output: str) -> dict:
         result["bssid"] = None
         result["signal_pct"] = None
         result["rssi_dbm"] = None
+    elif direct_rssi is not None:
+        # Gerçek Rssi değeri varsa yaklaşık yüzde dönüşümünün önüne geçer.
+        result["rssi_dbm"] = direct_rssi
 
     return result
 
