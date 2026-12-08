@@ -442,6 +442,36 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         server.stop()
 
 
+def audit_ssid_verification(root: Path, scratch: Path) -> None:
+    """SSID modunda tam eşleşmenin çalıştığını, IP'nin etkisiz kaldığını denetler."""
+    config_path = prepare_config(root, False)
+    config_text = config_path.read_text(encoding="utf-8")
+    config_text = config_text.replace('verification_mode = "ip"', 'verification_mode = "ssid"')
+    config_text = config_text.replace('campus_ssids = []', 'campus_ssids = ["KampusAg"]')
+    config_path.write_text(config_text, encoding="utf-8")
+    server = LocalServer(root, config_path, scratch / "server-ssid.log")
+    server.start()
+    try:
+        auth = {"X-API-Key": API_KEY}
+        for label, ssid, expected in (
+            ("SSID listed exact match", "KampusAg", (0.7, 1)),
+            ("SSID non-listed network", "YurtAg", (0.0, 0)),
+            ("SSID absent", None, (0.0, 0)),
+        ):
+            response = httpx.post(
+                f"{server.url}/measurements",
+                json=payload(device_hash=f"ssid-audit-{label}", ssid=ssid,
+                             campus_confidence=1.0, is_verified=1),
+                headers=auth, timeout=5,
+            )
+            rows_response = httpx.get(f"{server.url}/measurements?limit=1", headers=auth, timeout=5)
+            row = rows_response.json()[0] if rows_response.status_code == 200 and rows_response.json() else {}
+            actual = (row.get("campus_confidence"), row.get("is_verified"))
+            result(label, str(expected), f"HTTP {response.status_code}; {actual}", response.status_code == 201 and actual == expected)
+    finally:
+        server.stop()
+
+
 def audit_legacy_schema(root: Path, scratch: Path) -> None:
     """Eski NOT NULL şemayı ayrı geçici kopyada HTTP sunucusuyla geçirir."""
     from storage.sqlite_store import CREATE_TABLE_SQL
@@ -564,6 +594,7 @@ def main() -> None:
         run_http_audit(clean, False, scratch)
         # dev_mode=true akışını ayrı süreç ve aynı geçici kopya DB'siyle dener.
         run_http_audit(clean, True, scratch)
+        audit_ssid_verification(clean, scratch)
         audit_legacy_schema(clean, scratch)
         audit_locked_database(clean, scratch)
         print("Geçici sunucular ve çalışma kopyası kapanışta temizlendi.")

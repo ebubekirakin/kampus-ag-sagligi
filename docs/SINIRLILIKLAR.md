@@ -54,5 +54,9 @@ Gerçek modelle (`qwen3:4b-instruct-2507-q4_K_M`) yapılan enjeksiyon testinde m
 
 `api_key` değerini bilen bir istemci `is_simulated = 0` bayrağıyla sahte gerçek ölçüm gönderebilir; bu durum yalnızca sunucu tarafında doğrudan bağlantı IP'sinden hesaplanan `campus_confidence` skoruyla sınırlıdır. Uvicorn'un forwarded başlıklarla bu adresi değiştirmemesi için sunucu README'deki `--no-proxy-headers` seçeneğiyle başlatılmalıdır. Bu, paylaşılan anahtar (shared secret) tasarımının doğal bir sınırlılığıdır. Simüle veri yazımı ise ayrı `simulator_api_key` anahtarına bağlanarak normal istemci anahtarından ayrılmıştır.
 
+## SSID Doğrulama Modu Sınırı
+
+`verification_mode = "ssid"` istemcinin bildirdiği SSID adına dayanır. Bir kişi telefon erişim noktasına kampüs ağıyla aynı adı vererek bu beyanı taklit edebilir. Bu mod yalnızca güvenilen toplayıcılarla prototip aşamasında kullanılmalıdır; gerçek dağıtımda kampüs IP aralıklarını kullanan `verification_mode = "ip"` tercih edilmelidir.
+
 
 

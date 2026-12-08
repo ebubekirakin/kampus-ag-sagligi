@@ -26,6 +26,7 @@ from project_utils import parse_building_floor
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Sunucu açılırken veritabanını hazırlar."""
+    validate_verification_mode(load_config())
     init_db()
     yield
 
@@ -145,11 +146,26 @@ def hash_device_id(device_hash: str, salt: str) -> str:
     ).hexdigest()
 
 
-def calculate_campus_confidence(client_ip: Optional[str], config: dict) -> float:
+def validate_verification_mode(config: dict) -> str:
+    """Doğrulama modunun desteklendiğini uygulama açılışında kontrol eder."""
+    mode = config.get("verification_mode", "ip")
+    if mode not in ("ip", "ssid"):
+        raise RuntimeError('verification_mode geçersiz; "ip" veya "ssid" olmalı.')
+    return mode
+
+
+def calculate_campus_confidence(
+    client_ip: Optional[str], config: dict, ssid: Optional[str] = None
+) -> float:
     """
-    İstek yapan istemcinin IP adresine göre kampüs ağında olma güven skorunu hesaplar.
-    X-Forwarded-For başlığı taklit edilebileceğinden dikkate alınmaz.
+    Seçilen moda göre istemci IP'si veya SSID beyanından güven skoru hesaplar.
+    IP modunda X-Forwarded-For başlığı taklit edilebileceğinden dikkate alınmaz.
     """
+    mode = validate_verification_mode(config)
+    if mode == "ssid":
+        allowed_ssids = config.get("campus_ssids", [])
+        return 0.7 if ssid and isinstance(allowed_ssids, list) and ssid in allowed_ssids else 0.0
+
     if not client_ip:
         return 0.0
 
@@ -259,9 +275,9 @@ def create_measurement(
     # campus_confidence ve is_verified sunucuda hesaplanır
     if measurement.is_simulated == 0:
         # Gerçek ölçüm: İstemciden gelen güven ve doğrulama değerleri YOK SAYILIR.
-        # İstek IP'sine bakılır (X-Forwarded-For kullanılmaz).
+        # IP modunda doğrudan bağlantı adresi kullanılır, forwarded başlıkları yok sayılır.
         client_ip = request.client.host if request.client else None
-        campus_confidence = calculate_campus_confidence(client_ip, config)
+        campus_confidence = calculate_campus_confidence(client_ip, config, measurement.ssid)
         is_verified = 1 if campus_confidence >= 0.5 else 0
     else:
         # is_simulated == 1: Simülasyonun kampüs dışı test senaryolarını temsil edebilmesi için

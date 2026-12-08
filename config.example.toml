@@ -1,5 +1,7 @@
 # Kendi yerel config.toml dosyanda bu değeri değiştir; config.toml'u repoya koyma.
 database_path = "data/netnabiz.db"
+verification_mode = "ip" # "ip" veya istemci SSID beyanına dayalı "ssid"
+campus_ssids = [] # SSID modu için izinli ağ adlarını buraya ekleyin
 hash_salt = "BU_DEGERI_KENDI_CONFIG_DOSYANDA_DEGISTIR"
 api_key = "yerel-gelistirme-anahtari"
 # Simüle veri yüklemeleri (is_simulated = 1) yalnızca bu anahtarla kabul edilir.

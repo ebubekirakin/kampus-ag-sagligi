@@ -18,6 +18,7 @@ from backend.main import (
     calculate_campus_confidence,
     create_measurement,
     hash_device_id,
+    validate_verification_mode,
 )
 
 
@@ -163,6 +164,42 @@ class TestServerSecurity(unittest.TestCase):
         """IPv4 CIDR ile IPv6 istemciyi karşılaştırmak hata üretmez."""
         config = {"dev_mode": False, "campus_ip_ranges": ["10.0.0.0/8"]}
         self.assertEqual(calculate_campus_confidence("2001:db8::1", config), 0.0)
+
+    def test_ssid_mode_verifies_only_exact_listed_network_and_ignores_ip(self):
+        config = {
+            "verification_mode": "ssid", "campus_ssids": ["KampusAg"],
+            "dev_mode": True, "campus_ip_ranges": ["127.0.0.0/8"],
+        }
+        self.assertEqual(calculate_campus_confidence("127.0.0.1", config, "KampusAg"), 0.7)
+        self.assertEqual(calculate_campus_confidence("127.0.0.1", config, "YurtAg"), 0.0)
+        self.assertEqual(calculate_campus_confidence("127.0.0.1", config, None), 0.0)
+
+    def test_ssid_mode_ignores_client_confidence_when_storing_real_measurement(self):
+        config = dict(self.config, verification_mode="ssid", campus_ssids=["KampusAg"])
+        with self.temporary_database(config):
+            create_measurement(
+                self.make_measurement(ssid="KampusAg", campus_confidence=0.0, is_verified=0),
+                self.make_request("192.0.2.1"), self.api_key,
+            )
+            row = self._current_store.fetch_measurements(limit=1)[0]
+        self.assertEqual(row["campus_confidence"], 0.7)
+        self.assertEqual(row["is_verified"], 1)
+
+    def test_ssid_mode_stores_unlisted_and_missing_ssid_as_unverified(self):
+        config = dict(self.config, verification_mode="ssid", campus_ssids=["KampusAg"])
+        with self.temporary_database(config):
+            for ssid in ("YurtAg", None):
+                create_measurement(
+                    self.make_measurement(ssid=ssid, campus_confidence=1.0, is_verified=1),
+                    self.make_request("127.0.0.1"), self.api_key,
+                )
+            rows = self._current_store.fetch_measurements(limit=10)
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(row["campus_confidence"] == 0.0 and row["is_verified"] == 0 for row in rows))
+
+    def test_unknown_verification_mode_fails_clearly(self):
+        with self.assertRaisesRegex(RuntimeError, '"ip" veya "ssid"'):
+            validate_verification_mode({"verification_mode": "mac"})
 
     def test_invalid_source_and_timestamp_are_rejected_by_request_model(self):
         """Geçersiz kaynak ve ISO 8601 olmayan zaman damgası modelden geçmez."""
