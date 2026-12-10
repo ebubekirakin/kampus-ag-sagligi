@@ -110,7 +110,7 @@ def _matrix_style(matrix: pd.DataFrame) -> pd.DataFrame:
         intensity = 35 if span == 0 else int(12 + 35 * (float(value) - low) / span)
         return f"color: var(--text); background: color-mix(in srgb, var(--secondary) {intensity}%, var(--surface))"
 
-    return matrix.style.map(style_value)
+    return matrix.style.map(style_value).format("{:.1f}", na_rep="—")
 
 
 def _chart(data: pd.Series | pd.DataFrame, color: str | list[str]) -> None:
@@ -144,6 +144,16 @@ try:
 except Exception as error:
     st.error(f"Veri yüklenemedi: {error}")
     st.stop()
+
+if not df.empty:
+    st.sidebar.divider()
+    min_day = str(meta.get("min_time") or "")[:10]
+    max_day = str(meta.get("max_time") or "")[:10]
+    st.sidebar.caption(
+        f"Saat tabanı: {meta.get('time_basis', 'UTC')} · "
+        f"Doğrulanmış: {_format_count(len(df))} kayıt"
+        + (f" ({min_day} – {max_day})" if min_day and max_day else "")
+    )
 
 campus_score = _campus_score(scores)
 _render(theme.hero(
@@ -236,8 +246,20 @@ else:
             })
         table = pd.DataFrame(rows)
         if not table.empty:
-            styled = table.style.apply(lambda row: _score_table_style(row, config), axis=1).hide(
-                subset=["_score"], axis="columns"
+            styled = (
+                table.style.apply(lambda row: _score_table_style(row, config), axis=1)
+                .hide(subset=["_score"], axis="columns")
+                .format(
+                    {
+                        "Skor": "{:.1f}",
+                        "Medyan RTT (ms)": "{:.1f}",
+                        "%90 RTT (ms)": "{:.1f}",
+                        "Kayıp (%)": "{:.1f}",
+                        "İndirme (Mbps)": "{:.1f}",
+                        "Sinyal (dBm)": "{:.1f}",
+                    },
+                    na_rep="—",
+                )
             )
             st.dataframe(styled, use_container_width=True, hide_index=True)
 
@@ -245,16 +267,32 @@ else:
         _render(theme.section_title("Tespit edilen bulgular", "AP adresleri arayüzde yalnızca takma adlarıyla gösterilir."))
         if not issues and not anomalies:
             _render(theme.note_box("Bu veri aralığında gösterilecek bulgu yok.", "success"))
-        for issue in issues:
-            _render(theme.issue_card(
-                issue.get("title", "Ağ bulgusu"), issue.get("zone", "Bölge belirtilmedi"),
-                issue.get("time_window", "Zaman belirtilmedi"), issue.get("details", "Kanıt yok"), "İnceleme",
-            ))
-        for anomaly in anomalies:
-            _render(theme.issue_card(
-                f"Anomali · {anomaly.get('metric', 'ölçüm')}", anomaly.get("zone", "Bölge belirtilmedi"),
-                anomaly.get("time_window", "Zaman belirtilmedi"), anomaly.get("details", "Kanıt yok"), "Yüksek",
-            ))
+        if issues:
+            _render(theme.section_title(f"Kural tabanlı teşhisler ({len(issues)} adet)"))
+            for issue in issues:
+                _render(theme.issue_card(
+                    issue.get("title", "Ağ bulgusu"), issue.get("zone", "Bölge belirtilmedi"),
+                    issue.get("time_window", "Zaman belirtilmedi"), issue.get("details", "Kanıt yok"), "İnceleme",
+                ))
+        if anomalies:
+            sorted_anomalies = sorted(
+                anomalies,
+                key=lambda item: abs(float(item.get("robust_z") or 0.0)),
+                reverse=True,
+            )
+            _render(theme.section_title(f"İstatistiksel anomaliler ({len(sorted_anomalies)} adet)", "Sağlam Z-skoru büyüklüğüne göre sıralıdır."))
+            for anomaly in sorted_anomalies[:5]:
+                _render(theme.issue_card(
+                    f"Anomali · {anomaly.get('metric', 'ölçüm')}", anomaly.get("zone", "Bölge belirtilmedi"),
+                    anomaly.get("time_window", "Zaman belirtilmedi"), anomaly.get("details", "Kanıt yok"), "Yüksek",
+                ))
+            if len(sorted_anomalies) > 5:
+                with st.expander(f"Diğer istatistiksel anomalileri göster ({len(sorted_anomalies) - 5} adet daha)"):
+                    for anomaly in sorted_anomalies[5:]:
+                        _render(theme.issue_card(
+                            f"Anomali · {anomaly.get('metric', 'ölçüm')}", anomaly.get("zone", "Bölge belirtilmedi"),
+                            anomaly.get("time_window", "Zaman belirtilmedi"), anomaly.get("details", "Kanıt yok"), "Yüksek",
+                        ))
 
     with tab_trends:
         _render(theme.section_title("Zaman içindeki değişim", "Günlük ve saatlik ölçüm eğilimleri"))
@@ -298,7 +336,18 @@ else:
                 "mae_baseline": "Tek medyan MAE (ms)",
                 "mae_difference": "Fark (tek medyan - mevsimsel)",
             })
-            st.dataframe(comparison, use_container_width=True, hide_index=True)
+            if not comparison.empty:
+                styled_cmp = comparison.style.format(
+                    {
+                        "Mevsimsel MAE (ms)": "{:.2f}",
+                        "Tek medyan MAE (ms)": "{:.2f}",
+                        "Fark (tek medyan - mevsimsel)": "{:+.2f}",
+                    },
+                    na_rep="—",
+                )
+                st.dataframe(styled_cmp, use_container_width=True, hide_index=True)
+            else:
+                st.dataframe(comparison, use_container_width=True, hide_index=True)
             underperforming = find_underperforming_forecast_zones(forecast)
             if underperforming:
                 _render(theme.note_box("Mevsimsel tahminin tek medyan yönteminden daha yüksek hata verdiği bölgeler:", "warning"))
@@ -414,5 +463,5 @@ else:
             f"Analiz dönemi: {meta.get('min_time')} — {meta.get('max_time')} ({meta.get('total_records')} doğrulanmış kayıt)."
         ))
         _render(theme.note_box(
-            "Yapay zeka (ileride) ham veriyi değil, yalnızca anonim özeti görecek. Modelin veritabanına erişimi olmayacak."
+            "Yapay zeka raporu modülü ham veriyi değil, yalnızca anonimleştirilmiş özeti görür. Modelin veritabanına erişimi yoktur."
         ))
