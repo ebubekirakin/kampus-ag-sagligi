@@ -89,6 +89,7 @@ def inject_css() -> str:
     .np-kpi,.np-card,.np-issue,.np-note { padding:1rem 1.1rem; transition:transform .18s ease,border-color .18s ease; animation:np-enter .35s ease-out both; }
     .np-kpi:hover,.np-card:hover,.np-issue:hover { transform:translateY(-3px); border-color:color-mix(in srgb,var(--primary) 48%,transparent); }
     .np-kpi-label,.np-card-sub { color:var(--muted); font-size:.86rem; }
+    .np-card p.np-card-sub { margin:.75rem 0 0; }
     .np-kpi-value { display:block; margin:.35rem 0; font-size:2rem; font-weight:800; letter-spacing:-.04em; }
     .np-card { border-top:3px solid var(--status-color); }
     .np-card-head { display:flex; justify-content:space-between; align-items:flex-start; gap:.7rem; }
@@ -116,8 +117,8 @@ def inject_css() -> str:
     .np-issue { margin:.55rem 0; border-left:3px solid var(--status-color); }
     .np-issue-top { display:flex; align-items:center; justify-content:space-between; gap:1rem; }
     .np-issue-title { font-weight:800; }
-    .np-issue p { margin:.55rem 0 0; color:var(--muted); }
-    .np-note { margin:.55rem 0; border-left:3px solid var(--primary); }
+    .np-issue p { margin:.55rem 0 0; color:var(--muted); overflow-wrap:anywhere; }
+    .np-note { margin:.55rem 0; border-left:3px solid var(--primary); overflow-wrap:anywhere; }
     .np-note.warning { border-left-color:var(--medium); }
     .np-note.error { border-left-color:var(--bad); }
     .np-note.success { border-left-color:var(--good); }
