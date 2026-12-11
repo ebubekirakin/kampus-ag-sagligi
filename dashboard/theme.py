@@ -111,7 +111,8 @@ def inject_css() -> str:
     .np-floor { padding:.55rem 0; border-top:1px solid var(--border); }
     .np-floor-name { display:block; color:var(--muted); font-size:.76rem; margin-bottom:.45rem; }
     .np-tiles { display:flex; flex-wrap:wrap; gap:.45rem; }
-    .np-tile { display:grid; place-items:center; min-width:44px; height:42px; padding:0 .5rem; color:var(--text); background:color-mix(in srgb,var(--status-color) 18%,var(--surface)); border:1px solid color-mix(in srgb,var(--status-color) 55%,transparent); border-radius:10px; font-weight:800; }
+    .np-tile { display:grid; place-items:center; min-width:44px; height:42px; padding:0 .5rem; color:var(--text); background:color-mix(in srgb,var(--status-color) 18%,var(--surface)); border:1px solid color-mix(in srgb,var(--status-color) 55%,transparent); border-radius:10px; font-weight:800; transition:transform .15s ease,border-color .15s ease; }
+    .np-tile:hover { transform:scale(1.06); border-color:var(--status-color); }
     .np-legend { display:flex; flex-wrap:wrap; gap:1rem; margin:.7rem 0; color:var(--muted); font-size:.8rem; }
     .np-legend i { display:inline-block; width:9px; height:9px; border-radius:50%; background:var(--status-color); margin-right:.3rem; }
     .np-issue { margin:.55rem 0; border-left:3px solid var(--status-color); }

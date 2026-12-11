@@ -207,7 +207,15 @@ if view_mode == "Öğrenci":
         chart["Hafta içi"] = [weekday.get(hour) for hour in range(24)]
         chart["Hafta sonu"] = [weekend.get(hour) for hour in range(24)]
         _chart(chart, [theme.PALETTE["primary"], theme.PALETTE["secondary"]])
-        st.caption(f"{escape(selected_zone)} için saatlik ortalama gecikme (ms).")
+        weekday_avg = weekday.mean() if not weekday.empty else None
+        weekend_avg = weekend.mean() if not weekend.empty else None
+        summary_parts = []
+        if weekday_avg is not None and pd.notna(weekday_avg):
+            summary_parts.append(f"Hafta içi ort.: {weekday_avg:.1f} ms")
+        if weekend_avg is not None and pd.notna(weekend_avg):
+            summary_parts.append(f"Hafta sonu ort.: {weekend_avg:.1f} ms")
+        extra_note = f" ({' · '.join(summary_parts)})" if summary_parts else ""
+        st.caption(f"{escape(selected_zone)} için saatlik ortalama gecikme (ms){extra_note}.")
 
 else:
     tabs = st.tabs(["Genel bakış", "Sorunlar", "Trendler", "Tahmin", "Yapay Zeka Raporu", "Veri ve gizlilik"])
