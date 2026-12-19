@@ -96,6 +96,8 @@ streamlit run dashboard/app.py
 
 `verification_mode = "ssid"` istemcinin SSID beyanına dayanır ve aynı isimli erişim noktasıyla taklit edilebilir; yalnızca güvenilen toplayıcılarla prototipte kullan. Gerçek dağıtımda `verification_mode = "ip"` ve kuruma ait `campus_ip_ranges` tercih edilmelidir.
 
+Kampüste ilk ölçüme başlamadan önce `docs/BEKLEYEN_GOREVLER.md` kontrol listesini tamamla ve hazırlık durumunu `python tools/preflight.py` komutuyla doğrula (`HAZIR` çıktısı alınmadan veri toplamaya başlama).
+
 ## Analizi çalıştırma
 
 Doğrulanmış simüle veriyi analiz etmek için:
