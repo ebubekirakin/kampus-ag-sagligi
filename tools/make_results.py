@@ -37,6 +37,27 @@ MAC_RE = re.compile(r"(?i)(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a
 IP_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 LONG_HEX_RE = re.compile(r"(?i)(?<![0-9a-f])[0-9a-f]{32,}(?![0-9a-f])")
 
+# Yalnızca paketleyicinin kendi ürettiği dosyalar yenileme sırasında temizlenir.
+GENERATED_FILES = {
+    "manifest.md", "tez_rakamlari.md", "veri_ozeti.csv", "veri_ozeti.md",
+    "bolge_skorlari.csv", "bolge_skorlari.md", "bolge_skorlari.svg", "bolge_skorlari_grafik.md",
+    "tespitler.csv", "tespitler.md", "tahmin.csv", "tahmin.md",
+    "degerlendirme.csv", "degerlendirme.md", "degerlendirme_notu.md",
+    "test_ve_guvenlik.csv", "test_ve_guvenlik.md", "yuk_testi.csv", "yuk_testi.md",
+    "yuk_testi.svg", "yuk_testi_grafik.md", "llm.csv", "llm.md",
+    "saatlik_gecikme.svg", "saatlik_gecikme.md", "saatlik_gecikme_grafik.md",
+    "tahmin_mae.svg", "tahmin_mae.md", "tahmin_mae_grafik.md",
+    "olcum_dagilimi.svg", "olcum_dagilimi.md", "olcum_dagilimi_grafik.md",
+}
+
+
+def _clear_previous_outputs(out: Path) -> None:
+    """Önceki koşudan kalan, bu aracın bildiği çıktıları kaldırır."""
+    for filename in GENERATED_FILES:
+        candidate = out / filename
+        if candidate.is_file():
+            candidate.unlink()
+
 
 def _fmt(value: object, digits: int = 2) -> str:
     """Eksik ve sayısal değerleri raporda sade biçimde gösterir."""
@@ -271,6 +292,7 @@ def build_pack(data_type: str, out: Path, options: dict | None = None) -> list[P
     """Mevcut analiz fonksiyonlarıyla tabloları, grafikleri ve tez özetini üretir."""
     options = options or {}
     out.mkdir(parents=True, exist_ok=True)
+    _clear_previous_outputs(out)
     config = load_config()
     store = get_store(config)
     counts = store.count_summary("all")

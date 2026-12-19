@@ -52,8 +52,12 @@ def test_pack_tables_match_analytics_and_svg_is_valid(tmp_path, monkeypatch):
     config = _patch_pipeline(monkeypatch, frame)
     expected_scores = calculate_zone_scores(frame, config)
     expected_forecast = evaluate_forecast(frame, config)
+    output_dir = tmp_path / "pack"
+    output_dir.mkdir()
+    (output_dir / "yuk_testi.svg").write_text("old load graph", encoding="utf-8")
+    (output_dir / "yuk_testi_grafik.md").write_text("old figure caption", encoding="utf-8")
 
-    files = pack.build_pack("simulated", tmp_path / "pack")
+    files = pack.build_pack("simulated", output_dir)
     with (tmp_path / "pack" / "bolge_skorlari.csv").open(encoding="utf-8-sig") as file:
         score_rows = list(csv.DictReader(file))
     with (tmp_path / "pack" / "tahmin.csv").open(encoding="utf-8-sig") as file:
@@ -73,6 +77,9 @@ def test_pack_tables_match_analytics_and_svg_is_valid(tmp_path, monkeypatch):
     assert not pack.privacy_scan(files, ["SSID_PRIVATE_MARKER"])
     assert "# Bölge skorları" in (tmp_path / "pack" / "bolge_skorlari.md").read_text(encoding="utf-8")
     assert "Şekil 1:" in (tmp_path / "pack" / "bolge_skorlari_grafik.md").read_text(encoding="utf-8")
+    assert "| simulated | Veri yok |" in (output_dir / "yuk_testi.md").read_text(encoding="utf-8")
+    assert not (output_dir / "yuk_testi.svg").exists()
+    assert not (output_dir / "yuk_testi_grafik.md").exists()
 
 
 def test_load_chart_scales_proportionally_and_rounds(tmp_path):
