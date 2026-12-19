@@ -71,6 +71,21 @@ def test_pack_tables_match_analytics_and_svg_is_valid(tmp_path, monkeypatch):
     assert "aa:bb:cc:dd:ee:ff" not in combined
     assert "device-private-marker" not in combined
     assert not pack.privacy_scan(files, ["SSID_PRIVATE_MARKER"])
+    assert "# Bölge skorları" in (tmp_path / "pack" / "bolge_skorlari.md").read_text(encoding="utf-8")
+    assert "Şekil 1:" in (tmp_path / "pack" / "bolge_skorlari_grafik.md").read_text(encoding="utf-8")
+
+
+def test_load_chart_scales_proportionally_and_rounds(tmp_path):
+    pack._chart_load(tmp_path, "simulated", [
+        {"wal": True, "rps": 271.28},
+        {"wal": False, "rps": 135.64},
+    ])
+    svg = (tmp_path / "yuk_testi.svg").read_text(encoding="utf-8")
+    assert 'width="500.0"' in svg
+    assert 'width="250.0"' in svg
+    assert "271.3 istek/sn" in svg
+    assert "135.6 istek/sn" in svg
+    assert "Şekil 5:" in (tmp_path / "yuk_testi_grafik.md").read_text(encoding="utf-8")
 
 
 def test_empty_real_data_creates_informative_pack(tmp_path, monkeypatch):

@@ -116,7 +116,7 @@ def _save_svg(out: Path, filename: str, title: str, data_type: str, body: list[s
     content = "\n".join(lines)
     ET.fromstring(content)
     (out / filename).write_text(content, encoding="utf-8")
-    (out / f"{Path(filename).stem}.md").write_text(
+    (out / f"{Path(filename).stem}_grafik.md").write_text(
         f"# Veri türü: {data_type}\n\nŞekil {figure_number}: {caption}\n", encoding="utf-8"
     )
 
@@ -137,23 +137,24 @@ def _chart_scores(out: Path, data_type: str, scores: list[dict], config: dict) -
 
 
 def _chart_hourly(out: Path, data_type: str, df: pd.DataFrame) -> None:
-    body = []
+    body = ['<text x="28" y="76" font-size="11" fill="#475569">Düz çizgi: hafta içi · Kesikli çizgi: hafta sonu</text>']
     zones = sorted(df["zone"].dropna().unique()) if not df.empty and "zone" in df else []
     palette = ("#0f766e", "#7c3aed", "#2563eb", "#c2410c", "#be123c", "#475569")
     for zi, zone in enumerate(zones[:6]):
         zdf = df[(df.zone == zone) & df.rtt_ms.notna()]
         color = palette[zi % len(palette)]
-        for weekend, dash, label in ((False, "", "hafta içi"), (True, ' stroke-dasharray="5 4"', "hafta sonu")):
+        for weekend, dash in ((False, ""), (True, ' stroke-dasharray="5 4"')):
             slot = zdf[zdf.is_weekend == weekend].groupby("hour").rtt_ms.median()
-            points = [f"{70 + h*34},{430 - min(300, float(val)*2):.1f}" for h, val in slot.items()]
+            points = [f"{70 + h*34},{430 - min(295, float(val)*2):.1f}" for h, val in slot.items()]
             if len(points) > 1:
                 body.append(f'<polyline fill="none" stroke="{color}"{dash} stroke-width="2" points="{" ".join(points)}"/>')
-        body.append(f'<text x="{70 + zi*140}" y="88" font-size="11" fill="{color}">{html.escape(str(zone))}</text>')
-    body += ['<path d="M70 100 V430 H900" fill="none" stroke="#64748b"/>',
+        lx, ly = 28 + (zi % 3) * 305, 95 + (zi // 3) * 16
+        body.append(f'<text x="{lx}" y="{ly}" font-size="11" fill="{color}">■ {html.escape(str(zone))}</text>')
+    body += ['<path d="M70 122 V430 H900" fill="none" stroke="#64748b"/>',
              '<text x="470" y="475" font-size="12">Saat (00–23)</text>',
              '<text transform="translate(22 300) rotate(-90)" font-size="12">Medyan gecikme (ms)</text>']
     if not zones:
-        body.append('<text x="30" y="100">Gösterilecek ölçüm yok</text>')
+        body.append('<text x="30" y="140">Gösterilecek ölçüm yok</text>')
     _save_svg(out, "saatlik_gecikme.svg", "Saatlik medyan gecikme", data_type, body, "Bölgelerin saatlik medyan gecikmesi; düz çizgi hafta içini, kesikli çizgi hafta sonunu gösterir.", 2)
 
 
@@ -190,12 +191,15 @@ def _chart_distribution(out: Path, data_type: str, distribution: dict) -> None:
 
 def _chart_load(out: Path, data_type: str, load_rows: list[dict]) -> None:
     body = []
+    max_rps = max((float(row.get("rps") or 0) for row in load_rows), default=0.0) or 1.0
     for i, row in enumerate(load_rows):
         x, y = 260, 130 + i * 100
-        value = max(0, min(500, float(row.get("rps") or 0) * 5))
+        rps = row.get("rps")
+        value = max(0.0, 500.0 * float(rps or 0) / max_rps) if rps is not None else 0.0
+        label = f"{_fmt(rps, 1)} istek/sn" if rps is not None else str(row.get("message", "ölçüm yok"))
         body += [f'<text x="28" y="{y+15}" font-size="14">WAL {"açık" if row["wal"] else "kapalı"}</text>',
                  f'<rect x="{x}" y="{y}" width="{value:.1f}" height="24" fill="#0f766e"/>',
-                 f'<text x="{x+value+8:.1f}" y="{y+17}" font-size="12">{html.escape(str(row.get("rps") if row.get("rps") is not None else row.get("message", "ölçüm yok")))}{(" istek/sn" if row.get("rps") is not None else "")}</text>']
+                 f'<text x="{x+value+8:.1f}" y="{y+17}" font-size="12">{html.escape(label)}</text>']
     body.append('<text x="410" y="430" font-size="12">İstek hızı (istek/saniye)</text>')
     _save_svg(out, "yuk_testi.svg", "Yük testi karşılaştırması", data_type, body, "Tek makinede loopback üzerinden ölçülen WAL açık/kapalı istek hızları.", 5)
 
@@ -227,7 +231,7 @@ def _load_llm(out: Path, data_type: str, reports_dir: Path | None = None) -> tup
                      "Süre (sn)": record.get("duration_seconds", "mevcut değil"),
                      "Token/sn": record.get("tokens_per_second", "mevcut değil"),
                      "mocked": record.get("mocked", "belirtilmemiş"),
-                     "Veri türü": record.get("data_type", "mevcut değil"),
+                     "Kayıt veri türü": record.get("data_type", "mevcut değil"),
                      "Üretim zamanı": record.get("created_at", "mevcut değil"),
                      "Sayı": (validation.get("numbers") or {}).get("status", "mevcut değil"),
                      "Varlık": (validation.get("entities") or {}).get("status", "mevcut değil"),
@@ -326,7 +330,7 @@ def build_pack(data_type: str, out: Path, options: dict | None = None) -> list[P
     _write_table(out, "yuk_testi", "Yük testi", ["WAL", "Durum", "İstek/sn", "Ortalama (ms)", "P95 (ms)", "Hata"], load_table, data_type, "tools.load_test.run_benchmark_pass", "Bu bilgisayarda, tek makinede, loopback üzerinden ölçülür; dış ağ performansı değildir.")
 
     llm_rows, llm_warnings = _load_llm(out, data_type) if options.get("with_llm") else ([], [])
-    _write_table(out, "llm", "Kayıtlı LLM rapor metadata özeti", ["Model", "Süre (sn)", "Token/sn", "mocked", "Veri türü", "Üretim zamanı", "Sayı", "Varlık", "Gizlilik", "Kapsam", "Enjeksiyon"], llm_rows, data_type, "data/llm_reports/*.json (yalnızca metadata alanları)", "Kaydedilmiş doğrulamalar modelin her cümlesinin doğru olduğunu garanti etmez.")
+    _write_table(out, "llm", "Kayıtlı LLM rapor metadata özeti", ["Model", "Süre (sn)", "Token/sn", "mocked", "Kayıt veri türü", "Üretim zamanı", "Sayı", "Varlık", "Gizlilik", "Kapsam", "Enjeksiyon"], llm_rows, data_type, "data/llm_reports/*.json (yalnızca metadata alanları)", "Kaydedilmiş doğrulamalar modelin her cümlesinin doğru olduğunu garanti etmez.")
     if llm_warnings:
         with (out / "llm.md").open("a", encoding="utf-8") as file:
             file.write("\nUyarı: " + " ".join(llm_warnings) + "\n")
@@ -406,7 +410,7 @@ def build_pack(data_type: str, out: Path, options: dict | None = None) -> list[P
         if options.get("with_tests") or options.get("with_qa"):
             keep |= {"test_ve_guvenlik.md", "test_ve_guvenlik.csv"}
         if options.get("with_load"):
-            keep |= {"yuk_testi.md", "yuk_testi.csv", "yuk_testi.svg"}
+            keep |= {"yuk_testi.md", "yuk_testi.csv", "yuk_testi.svg", "yuk_testi_grafik.md"}
         if options.get("with_llm"):
             keep |= {"llm.md", "llm.csv"}
         for candidate in out.iterdir():
