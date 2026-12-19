@@ -28,6 +28,7 @@ data/analysis_summary.json
 data/ap_alias_map.json
 data/evaluation_result.md
 data/llm_reports/
+data/report_pack/
 
 
 

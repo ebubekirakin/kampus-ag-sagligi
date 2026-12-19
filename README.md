@@ -109,6 +109,18 @@ python -m analytics.evaluate
 
 `--data real` gerçek ölçümleri, `--data all` ise iki veri türünü açıkça birlikte seçer. Varsayılan analiz yalnızca `is_verified=1` kayıtlarını alır; `--include-unverified` bu filtreyi kaldırır. Simüle zamanlar UTC, gerçek ve `all` analizindeki zamanlar `config.toml` içindeki `analytics.utc_offset_hours` kadar kaydırılır. Katılım grafiği ve tahmini ağ trafiğini değil, kullanıcıların ölçüm gönderme sayısını gösterir; raporlar `data/analysis_summary.json` ve `data/evaluation_result.md` dosyalarına yazılır.
 
+## Rapor için sonuç paketi
+
+Tezde kullanılabilecek tablo, grafik ve kısa rakam özetini üretmek için:
+
+```powershell
+python tools/make_results.py --data simulated
+```
+
+`--data` seçimi `simulated`, `real` veya `all` olabilir. `--out data/report_pack` ile çıktı klasörünü değiştirebilirsin. İsteğe bağlı `--with-tests`, `--with-qa` ve `--with-load` seçenekleri testleri, yerel HTTP kalite denetimini ve WAL açık/kapalı yerel yük ölçümünü ekler. `--with-llm`, Ollama'yı çağırmadan kayıtlı gerçek raporların yalnızca metadata alanlarını okur; taklit (`mocked`) kayıtları dışarıda bırakır.
+
+Paket `manifest.md`, `tez_rakamlari.md`, CSV/Markdown tabloları ve SVG grafiklerinden oluşur. Gerçek veri seçildiğinde analiz doğrulanmış kayıtlarla yapılır; uygun kayıt yoksa kısa bir bilgi raporu üretilir. Üretilen dosyalar `data/report_pack/` altında tutulur ve Git'e eklenmez. Tez için elle alınacak panel görüntülerinin kontrol listesi `docs/EKRAN_GORUNTULERI.md` dosyasındadır.
+
 ## Paneli (Dashboard) çalıştırma
 
 Streamlit panelini başlatmak için:
