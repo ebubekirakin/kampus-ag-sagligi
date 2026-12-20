@@ -8,6 +8,8 @@ from pathlib import Path
 from functools import lru_cache
 import tomllib
 
+from project_utils import normalize_zone_name
+
 # Proje ana dizini
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -26,7 +28,13 @@ def load_config() -> dict:
 
     try:
         with open(config_file, "rb") as file:
-            return tomllib.load(file)
+            data = tomllib.load(file)
+            if isinstance(data.get("zones"), list):
+                data["zones"] = [
+                    normalize_zone_name(zone) if isinstance(zone, str) else zone
+                    for zone in data["zones"]
+                ]
+            return data
     except FileNotFoundError as error:
         raise RuntimeError(
             "Ayar dosyası bulunamadı. Proje kökünde config.toml oluşturun "

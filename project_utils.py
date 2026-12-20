@@ -1,6 +1,11 @@
 """Birden fazla modülde kullanılan küçük ortak yardımcılar."""
 
 
+def normalize_zone_name(zone_name: str) -> str:
+    """Bölge adındaki baş/son boşlukları siler ve ardışık boşlukları tek boşluğa indirir."""
+    return " ".join(zone_name.split())
+
+
 def parse_building_floor(zone_name: str) -> tuple[str, str]:
     """Bölge adından bina ve katı çıkarır; bulunmayan katı Bilinmiyor sayar."""
     parts = zone_name.split()

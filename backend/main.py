@@ -20,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from backend.config import load_config
 from backend.database import init_db
 from storage import get_store
-from project_utils import parse_building_floor
+from project_utils import normalize_zone_name, parse_building_floor
 
 
 @asynccontextmanager
@@ -82,6 +82,15 @@ class MeasurementCreate(BaseModel):
     building: Optional[str] = Field(default=None, max_length=100, description="Bina adı")
     floor: Optional[str] = Field(default=None, max_length=50, description="Kat bilgisi")
     zone: str = Field(..., min_length=1, max_length=200, description="Bölge adı")
+
+    @field_validator("zone")
+    @classmethod
+    def normalize_zone(cls, value: str) -> str:
+        """Gelen bölge adındaki fazla boşlukları temizler."""
+        normalized = normalize_zone_name(value)
+        if not normalized:
+            raise ValueError("Bölge adı boş olamaz.")
+        return normalized
     campus_confidence: float = Field(default=1.0, ge=0.0, le=1.0, allow_inf_nan=False, description="Kampüs ağı güven skoru (0.0 - 1.0)")
     is_verified: int = Field(default=1, ge=0, le=1, description="Doğrulanmış kampüs ölçümü mü (1 veya 0)")
     is_simulated: int = Field(
@@ -232,7 +241,11 @@ def health_check():
 def list_zones():
     """Tanımlı kampüs bölgelerinin listesini döner."""
     config = load_config()
-    return config.get("zones", [])
+    return [
+        normalize_zone_name(z)
+        for z in config.get("zones", [])
+        if isinstance(z, str) and normalize_zone_name(z)
+    ]
 
 
 @app.post("/measurements", status_code=201)
@@ -246,7 +259,11 @@ def create_measurement(
     check_write_api_key(x_api_key, measurement.is_simulated, config)
 
     # Bölge kontrolü (config'teki zones listesinde olmalı; yoksa 422)
-    allowed_zones = config.get("zones", [])
+    allowed_zones = [
+        normalize_zone_name(z)
+        for z in config.get("zones", [])
+        if isinstance(z, str) and normalize_zone_name(z)
+    ]
     if not allowed_zones or measurement.zone not in allowed_zones:
         raise HTTPException(
             status_code=422,

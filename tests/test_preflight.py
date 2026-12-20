@@ -93,3 +93,11 @@ class TestPreflight:
         assert code == 1
         assert "HAZIR DEĞİL" in out
         assert "AgA" not in out and "AgB" not in out
+
+    def test_zone_with_extra_whitespace_returns_one(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]):
+        real_p, client_p = _write_pair(tmp_path, zones=["  Kütüphane   Zemin Kat  "])
+        code = run_preflight(root=tmp_path, real_config_path=real_p, client_config_path=client_p, check_git=False)
+        out = capsys.readouterr().out
+        assert code == 1
+        assert "HAZIR DEĞİL" in out
+        assert "Bölge adlarında fazla boşluk var" in out

@@ -13,6 +13,7 @@ from pydantic import ValidationError
 import pytest
 
 from backend.config import BASE_DIR, load_config
+from backend.database import init_db
 from backend.main import (
     MeasurementCreate,
     create_measurement,
@@ -21,6 +22,7 @@ from backend.main import (
     validation_error_handler,
 )
 from data.generate_simulated import generate_measurements, send_to_api
+from storage import get_store
 from storage.sqlite_store import SQLiteMeasurementStore
 
 
@@ -246,4 +248,51 @@ class TestConftestIsolation:
         assert "NETNABIZ_CONFIG" not in os.environ
         cfg = load_config()
         assert isinstance(cfg.get("zones"), list) and len(cfg["zones"]) > 0
+
+
+class TestZoneNormalization:
+    def test_whitespace_in_config_and_payload_matches_and_stores_normalized(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        db_file = tmp_path / "zones.db"
+        cfg_file = tmp_path / "config.toml"
+        cfg_file.write_text(
+            f'''
+database_path = "{db_file.as_posix()}"
+hash_salt = "zone-test-salt"
+api_key = "zone-test-key"
+dev_mode = true
+zones = ["  Kütüphane   Zemin Kat  "]
+'''.strip(),
+            encoding="utf-8",
+        )
+        monkeypatch.setenv("NETNABIZ_CONFIG", str(cfg_file))
+        load_config.cache_clear()
+        init_db()
+
+        cfg = load_config()
+        assert cfg["zones"] == ["Kütüphane Zemin Kat"]
+
+        payload = MeasurementCreate(
+            device_hash="dev-zone-1",
+            zone="  Kütüphane   Zemin   Kat ",
+            rtt_ms=25.0,
+            is_simulated=0,
+        )
+        res = create_measurement(payload, _fake_request(), "zone-test-key")
+        assert res["status"] == "created"
+
+        saved = get_store().fetch_measurements(limit=10)
+        assert len(saved) == 1
+        assert saved[0]["zone"] == "Kütüphane Zemin Kat"
+
+        bad_payload = MeasurementCreate(
+            device_hash="dev-zone-2",
+            zone="Listede Olmayan Bölge",
+            rtt_ms=25.0,
+            is_simulated=0,
+        )
+        with pytest.raises(HTTPException) as exc:
+            create_measurement(bad_payload, _fake_request(), "zone-test-key")
+        assert exc.value.status_code == 422
 

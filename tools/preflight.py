@@ -127,12 +127,22 @@ def run_preflight(
         print("HAZIR DEĞİL: Ayar dosyaları okunamadığı için kontroller tamamlanamadı.")
         return 1
 
-    # b) Kök anahtarlar ilk [tablo] başlığından önce ve zones dolu mu?
+    # b) Kök anahtarlar ilk [tablo] başlığından önce, zones dolu ve fazla boşluksuz mu?
     root_ok, root_msg = _check_root_keys_before_tables(real_raw)
     zones = real_cfg.get("zones", [])
     zones_ok = isinstance(zones, list) and len(zones) > 0 and all(isinstance(z, str) and z.strip() for z in zones)
-    b_ok = root_ok and zones_ok
-    b_msg = root_msg if not root_ok else (f"zones dolu ({len(zones)} bölge)." if zones_ok else "zones boş veya geçersiz.")
+    has_extra_space = isinstance(zones, list) and any(
+        isinstance(z, str) and z != " ".join(z.split()) for z in zones
+    )
+    b_ok = root_ok and zones_ok and not has_extra_space
+    if not root_ok:
+        b_msg = root_msg
+    elif not zones_ok:
+        b_msg = "zones boş veya geçersiz."
+    elif has_extra_space:
+        b_msg = "Bölge adlarında fazla boşluk var."
+    else:
+        b_msg = f"zones dolu ({len(zones)} bölge)."
     _print_item("b", b_ok, b_msg)
     if not b_ok:
         failures.append(f"b: {b_msg}")
