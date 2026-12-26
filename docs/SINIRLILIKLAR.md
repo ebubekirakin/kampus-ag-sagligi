@@ -60,3 +60,8 @@ Gerçek modelle (`qwen3:4b-instruct-2507-q4_K_M`) yapılan enjeksiyon testinde m
 
 
 
+# Elle doğrulama oturumu
+
+25 Aralık 2026 oturumunda ağ adı okunamadı; olası neden Windows konum iznidir. Bu oturumun kayıtları toplayıcının kampüste olduğunu beyan etmesine dayanarak elle doğrulandı ve veritabanında `verification_method = manual` olarak işaretlendi. Bu, sunucu doğrulaması değildir ve toplayıcıya güvenmeye dayanır; gerçek dağıtımda kullanılmamalıdır.
+
+İleride elle doğrulama yalnızca `python tools/manual_verify.py` aracıyla yapılmalıdır. Bu araç gerekçe ve açık onay ister, önce yedek alır ve işlemi kayda geçirir; başka bir kod yolunda `is_verified` elle değiştirilmemelidir.

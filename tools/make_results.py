@@ -296,6 +296,7 @@ def build_pack(data_type: str, out: Path, options: dict | None = None) -> list[P
     config = load_config()
     store = get_store(config)
     counts = store.count_summary("all")
+    selected_counts = store.count_summary(data_type)
     df, metadata = load_measurements(data_type=data_type, verified_only=True)
     scores = calculate_zone_scores(df, config)
     issues = diagnose_issues(df, config)
@@ -317,6 +318,11 @@ def build_pack(data_type: str, out: Path, options: dict | None = None) -> list[P
         {"Ölçüt": "DB doğrulanmış", "Değer": counts["verified"]},
         {"Ölçüt": "DB doğrulanmamış", "Değer": counts["unverified"]},
     ]
+    if data_type in ("real", "all"):
+        summary_rows += [
+            {"Ölçüt": "Sunucu doğrulaması", "Değer": selected_counts.get("server_verified", 0)},
+            {"Ölçüt": "Elle doğrulama", "Değer": selected_counts.get("manual_verified", 0)},
+        ]
     summary_rows += [{"Ölçüt": f"Bölge örnek sayısı: {_safe_text(z, ssids)}", "Değer": int(n)} for z, n in df.zone.value_counts().items()] if not df.empty else []
     summary_rows += [{"Ölçüt": f"Saat katılımı {h}", "Değer": n} for h, n in participation.get("hourly_distribution", {}).items()]
     _write_table(out, "veri_ozeti", "Veri özeti", ["Ölçüt", "Değer"], summary_rows, data_type, "storage.MeasurementStore.count_summary ve analytics.forecast.compute_participation_density", "Analiz yalnızca doğrulanmış kayıtları içerir; katılım yoğunluğu ağ yoğunluğu değildir.")
@@ -387,6 +393,11 @@ def build_pack(data_type: str, out: Path, options: dict | None = None) -> list[P
         ("Analiz kayıt aralığı", period), ("utc_offset_hours", metadata.get("utc_offset_hours", config.get("analytics", {}).get("utc_offset_hours", 3))),
         ("Python", sys.version.split()[0]), ("Paket sürümleri", package_versions), ("Çalıştırılan seçenekler", ", ".join(options_used)),
     ]
+    if data_type in ("real", "all"):
+        manifest_rows += [
+            ("Sunucu doğrulaması / elle doğrulama", f"{selected_counts.get('server_verified', 0)} / {selected_counts.get('manual_verified', 0)}"),
+            ("Elle doğrulama notu", f"{selected_counts.get('manual_verified', 0)} kayıt toplayıcı beyanıyla elle doğrulandı"),
+        ]
     (out / "manifest.md").write_text(f"# Sonuç paketi — Veri türü: {data_type}\n\n" + "\n".join(f"- **{k}:** {_safe_text(v, ssids)}" for k, v in manifest_rows) + "\n", encoding="utf-8")
 
     if not df.empty and not counts["verified"] and data_type == "real":
@@ -400,6 +411,11 @@ def build_pack(data_type: str, out: Path, options: dict | None = None) -> list[P
         ("DB gerçek", counts["real"], "veri_ozeti.csv"), ("Doğrulanmış", counts["verified"], "veri_ozeti.csv"),
         ("Doğrulanmamış", counts["unverified"], "veri_ozeti.csv"),
     ]]
+    if data_type in ("real", "all"):
+        critical += [
+            f"- Sunucu doğrulaması: {selected_counts.get('server_verified', 0)} (kaynak: veri_ozeti.csv)",
+            f"- Elle doğrulama: {selected_counts.get('manual_verified', 0)} (kaynak: veri_ozeti.csv)",
+        ]
     critical += [f"- Mevsimsel MAE: {_fmt(forecast.get('mae_seasonal'))} ms; tek medyan MAE: {_fmt(forecast.get('mae_baseline'))} ms (kaynak: tahmin.csv)"]
     if eval_summary:
         critical += [f"- Senaryo: {eval_summary['Bulunan senaryo']}/{eval_summary['Toplam senaryo']}; ilişkili ek bulgu: {eval_summary['İlişkili ek bulgu']}; ilgisiz yanlış alarm: {eval_summary['İlgisiz yanlış alarm']} (kaynak: degerlendirme.csv)"]
@@ -425,6 +441,7 @@ def build_pack(data_type: str, out: Path, options: dict | None = None) -> list[P
         (out / "tez_rakamlari.md").write_text(
             "# Tez rakamları — Veri türü: real\n\nHenüz doğrulanmış gerçek veri yok. "
             f"DB toplamı {counts['total']}, doğrulanmış kayıt {counts['verified']}. "
+            f"Sunucu doğrulaması {selected_counts.get('server_verified', 0)}, elle doğrulama {selected_counts.get('manual_verified', 0)}. "
             "Gerçek veri analiz tabloları, tahmin ve grafikler bu nedenle üretilmedi.\n",
             encoding="utf-8",
         )

@@ -1,5 +1,7 @@
 # Kampüste İlk Ölçümden Önce Yapılacaklar
 
+Her ölçüm oturumundan önce `python -m client.main --check-wifi` çalıştırılmalı ve yalnızca `HAZIR` sonucu görülürse devam edilmelidir.
+
 Bu dosya, gerçek saha verisi toplamaya başlamadan önce yerel bilgisayarda tamamlanması gereken son hazırlık adımlarını özetler.
 
 - [ ] **1. Gerçek bölge adlarını `config.real.toml` dosyasına yazın:** Yer tutucu olan `ÖRNEK-BİNA ...` satırlarını kendi kampüsünüzün gerçek bina, kat ve bölge adlarıyla değiştirin. (İstemci bölge listesini sunucu açıkken `GET /zones` ile otomatik çeker.)

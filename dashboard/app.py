@@ -29,6 +29,7 @@ from dashboard.helpers import (
     list_saved_llm_reports,
     prepare_masked_issues_and_anomalies,
 )
+from storage import get_store
 
 
 st.set_page_config(
@@ -467,6 +468,13 @@ else:
             + theme.note_box("SSID ve BSSID veritabanında ham bulunabilir. Panel SSID göstermez; BSSID yerine AP takma adı gösterir.", "warning")
             + theme.note_box("Panel tekil ölçüm satırlarını göstermez ve veri indirme sunmaz.")
             + '</div>')
+        if data_type in ("real", "all"):
+            verify_counts = get_store(load_config()).count_summary(data_type)
+            if verify_counts.get("manual_verified", 0) > 0:
+                _render(theme.note_box(
+                    f"{verify_counts['manual_verified']} kayıt toplayıcı beyanıyla elle doğrulandı; bu sunucu doğrulaması değildir.",
+                    "warning",
+                ))
         _render(theme.note_box(
             f"Analiz dönemi: {meta.get('min_time')} — {meta.get('max_time')} ({meta.get('total_records')} doğrulanmış kayıt)."
         ))

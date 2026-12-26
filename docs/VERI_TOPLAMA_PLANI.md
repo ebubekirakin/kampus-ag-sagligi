@@ -6,12 +6,14 @@ Her örnek bölge için en az 30 doğrulanmış ölçüm toplanması hedeflenir.
 
 ## Ölçüm sırasında
 
+- Her oturumdan önce `python -m client.main --check-wifi` çalıştırın; yalnızca `HAZIR` sonucu alındığında ölçüme başlayın.
+
 - İstemciyi kullanırken kampüs ağına bağlı olduğunuzu ve seçili bölgenin doğru olduğunu kontrol edin.
 - Ölçüm boyunca aynı fiziksel noktada hareketsiz durun; aynı noktada art arda ölçüm yerine zaman aralığı bırakın.
 - Başlangıç için `--interval 300` (5 dakika) kullanın; ölçüm ekibi ve ağ yöneticisinin uygun gördüğü sıklığı aşmayın.
 - Bilgisayarın şarjını ve ölçüm yapmaya yetecek pilini kontrol edin.
 - İndirme/yükleme testi yaklaşık 7 MB trafik kullanabilir; mobil bağlantı veya sınırlı veri kotasıyla çalıştırmayın.
-- Wi-Fi bilgisi okunamadığında kayıt yine ağ ölçümleriyle oluşabilir; sonuçta doğrulanma durumunu kontrol edin.
+- `campus_ssids` ayarlıysa SSID okunmadan istemci ölçümü durdurur. Deneme amacıyla `--allow-no-ssid` kullanılabilir; bu kayıt sunucuda doğrulanmamış kalır.
 
 ## Kapsam kontrol listesi
 
