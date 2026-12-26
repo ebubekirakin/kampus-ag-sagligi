@@ -36,5 +36,5 @@ class MeasurementStore(Protocol):
         ...
 
     def count_summary(self, data_kind: Literal["simulated", "real", "all"] = "all") -> dict[str, int]:
-        """Kayıt sayıları özetini (toplam, doğrulanmış, doğrulanmamış, simüle, gerçek) döner."""
+        """Kayıt sayılarını; server_verified ve manual_verified adetlerini de döner."""
         ...

@@ -33,7 +33,9 @@ CREATE TABLE IF NOT EXISTS measurements (
     campus_confidence REAL NOT NULL DEFAULT 1.0,
     is_verified INTEGER NOT NULL DEFAULT 1,
     is_simulated INTEGER NOT NULL DEFAULT 0 CHECK (is_simulated IN (0, 1)),
-    timestamp TEXT NOT NULL
+    timestamp TEXT NOT NULL,
+    verification_method TEXT NOT NULL DEFAULT 'server' CHECK (verification_method IN ('server', 'manual')),
+    verification_note TEXT
 );
 """
 
@@ -41,13 +43,15 @@ MEASUREMENT_COLUMNS = (
     "id", "device_hash", "source", "ssid", "bssid", "rssi_dbm", "rtt_ms",
     "loss_pct", "down_mbps", "up_mbps", "building", "floor", "zone",
     "campus_confidence", "is_verified", "is_simulated", "timestamp",
+    "verification_method", "verification_note",
 )
 
 INSERT_COLUMNS = (
     "device_hash", "source", "ssid", "bssid", "rssi_dbm",
     "rtt_ms", "loss_pct", "down_mbps", "up_mbps",
     "building", "floor", "zone", "campus_confidence",
-    "is_verified", "is_simulated", "timestamp",
+    "is_verified", "is_simulated", "timestamp", "verification_method",
+    "verification_note",
 )
 
 NULLABLE_METRICS = ("rtt_ms", "loss_pct", "down_mbps", "up_mbps")
@@ -114,6 +118,10 @@ class SQLiteMeasurementStore:
                     "ALTER TABLE measurements ADD COLUMN is_simulated INTEGER NOT NULL "
                     "DEFAULT 0 CHECK (is_simulated IN (0, 1));"
                 )
+            if "verification_method" not in columns:
+                conn.execute("ALTER TABLE measurements ADD COLUMN verification_method TEXT NOT NULL DEFAULT 'server' CHECK (verification_method IN ('server', 'manual'));")
+            if "verification_note" not in columns:
+                conn.execute("ALTER TABLE measurements ADD COLUMN verification_note TEXT;")
             # Nullable metrik geçişi
             table_info = {
                 row["name"]: row for row in conn.execute("PRAGMA table_info(measurements)")
@@ -129,6 +137,8 @@ class SQLiteMeasurementStore:
                     "campus_confidence": "1.0",
                     "is_verified": "1",
                     "is_simulated": "0",
+                    "verification_method": "'server'",
+                    "verification_note": "NULL",
                 }
                 source_cols = [
                     c if c in old_cols else defaults.get(c, "NULL")
@@ -143,6 +153,8 @@ class SQLiteMeasurementStore:
 
     def insert_measurement(self, record: dict[str, Any]) -> int:
         """Yeni bir ölçüm kaydeder ve üretilen kayıt kimliğini döner."""
+        if record.get("verification_method", "server") not in ("server", "manual"):
+            raise ValueError("verification_method yalnızca 'server' veya 'manual' olabilir.")
         # Savunma katmanı: sonlu olmayan sayısal değerlerin (NaN, Inf) DB'ye yazılmasını engelle
         for num_col in _NUMERIC_COLUMNS:
             val = record.get(num_col)
@@ -159,6 +171,7 @@ class SQLiteMeasurementStore:
             "campus_confidence": 1.0,
             "is_verified": 1,
             "is_simulated": 0,
+            "verification_method": "server",
         }
         values = [record.get(col, defaults.get(col)) if record.get(col) is not None else defaults.get(col) if col in defaults else record.get(col) for col in INSERT_COLUMNS]
         with self._write_connection() as conn:
@@ -250,7 +263,9 @@ class SQLiteMeasurementStore:
         SELECT
             COUNT(*),
             COALESCE(SUM(is_verified), 0),
-            COALESCE(SUM(is_simulated), 0)
+            COALESCE(SUM(is_simulated), 0),
+            COALESCE(SUM(CASE WHEN is_simulated = 0 AND verification_method = 'server' THEN 1 ELSE 0 END), 0),
+            COALESCE(SUM(CASE WHEN is_simulated = 0 AND verification_method = 'manual' THEN 1 ELSE 0 END), 0)
         FROM measurements
         {conditions[data_kind]};
         """
@@ -261,12 +276,64 @@ class SQLiteMeasurementStore:
             total = int(row[0]) if row else 0
             verified = int(row[1]) if row else 0
             simulated = int(row[2]) if row else 0
+            server_verified = int(row[3]) if row else 0
+            manual_verified = int(row[4]) if row else 0
             return {
                 "total": total,
                 "verified": verified,
                 "unverified": total - verified,
                 "simulated": simulated,
                 "real": total - simulated,
+                "server_verified": server_verified,
+                "manual_verified": manual_verified,
             }
         finally:
             conn.close()
+
+    def backup_to(self, destination: str | Path) -> Path:
+        """Yedek alırken kaynak veritabanını salt okunur açar."""
+        target = Path(destination).resolve()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        source = self._get_ro_connection()
+        try:
+            with sqlite3.connect(target) as backup:
+                source.backup(backup)
+        finally:
+            source.close()
+        return target
+
+    def manual_verify_measurements(
+        self, *, reason: str, note: str, zone: str | None = None,
+        since: str | None = None, until: str | None = None,
+    ) -> int:
+        """Yalnızca seçili doğrulanmamış gerçek kayıtları elle doğrular."""
+        clauses = ["is_simulated = 0", "is_verified = 0"]
+        params: list[Any] = []
+        if zone is not None:
+            clauses.append("zone = ?")
+            params.append(zone)
+        if since is not None:
+            clauses.append("timestamp >= ?")
+            params.append(since)
+        if until is not None:
+            clauses.append("timestamp <= ?")
+            params.append(until)
+        with self._write_connection() as conn:
+            cursor = conn.execute(
+                "UPDATE measurements SET is_verified = 1, "
+                "verification_method = 'manual', verification_note = ? WHERE "
+                + " AND ".join(clauses),
+                [note, *params],
+            )
+            return cursor.rowcount
+
+    def update_manual_session(self, note: str) -> int:
+        """İzinli 8c geçişi: ağ adı boş olan tüm gerçek oturum kayıtlarını işaretler."""
+        with self._write_connection() as conn:
+            cursor = conn.execute(
+                "UPDATE measurements SET verification_method = 'manual', verification_note = ?, "
+                "campus_confidence = 0.0, is_verified = 1 "
+                "WHERE is_simulated = 0 AND (ssid IS NULL OR ssid = '')",
+                (note,),
+            )
+            return cursor.rowcount

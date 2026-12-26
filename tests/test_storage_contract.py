@@ -50,6 +50,8 @@ class TestStorageContract:
             "is_verified": 1,
             "is_simulated": 0,
             "timestamp": "2026-11-20T10:00:00+00:00",
+            "verification_method": "server",
+            "verification_note": None,
         }
         rec_id = temp_store.insert_measurement(record)
         assert rec_id > 0
@@ -60,6 +62,8 @@ class TestStorageContract:
         assert rows[0]["device_hash"] == "hash-abc"
         assert rows[0]["zone"] == "Laboratuvar"
         assert rows[0]["rtt_ms"] == 25.5
+        assert rows[0]["verification_method"] == "server"
+        assert rows[0]["verification_note"] is None
 
     def test_fetch_filters_and_pagination(self, temp_store: MeasurementStore):
         # 3 kayıt ekle: 2 simüle, 1 gerçek; farklı bölgeler
@@ -128,6 +132,8 @@ class TestStorageContract:
             "unverified": 1,
             "simulated": 2,
             "real": 1,
+            "server_verified": 1,
+            "manual_verified": 0,
         }
 
         summary_sim = temp_store.count_summary("simulated")
@@ -158,6 +164,7 @@ class TestStorageContract:
             "id", "device_hash", "source", "ssid", "bssid", "rssi_dbm",
             "rtt_ms", "loss_pct", "down_mbps", "up_mbps", "building", "floor",
             "zone", "campus_confidence", "is_verified", "is_simulated", "timestamp",
+            "verification_method", "verification_note",
         ]
 
         df_all_verified = temp_store.load_dataframe(data_kind="all", verified_only=True)

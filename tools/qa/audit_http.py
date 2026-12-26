@@ -246,6 +246,7 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         sim_rows = [row for row in initial_rows if row.get("is_simulated") == 1]
         result("İlk POST sonrası liste", "200 ve en az 3 kayıt", f"{initial.status_code}; {len(initial_rows)} kayıt", initial.status_code == 200 and len(initial_rows) >= 3)
         result("HMAC / ham device ID", "HMAC saklı; ham marker yok", "uygun" if client_row and client_row.get("device_hash") != DEVICE_ID and DEVICE_ID not in str(initial_rows) else "uygunsuz", bool(client_row) and client_row.get("device_hash") != DEVICE_ID and DEVICE_ID not in str(initial_rows))
+        result("Yeni POST doğrulama izi", "server ve boş not", f"{client_row.get('verification_method')}/{client_row.get('verification_note')}", client_row.get("verification_method") == "server" and client_row.get("verification_note") is None)
         expected_confidence = 1.0 if dev_mode else 0.0
         result("Localhost gerçek istek güven skoru", f"{expected_confidence} / {int(expected_confidence)}", f"{client_row.get('campus_confidence')}/{client_row.get('is_verified')}", client_row.get("campus_confidence") == expected_confidence and client_row.get("is_verified") == int(expected_confidence))
         result("Sahte Forwarded IP", f"{expected_confidence} / {int(expected_confidence)}", f"{spoof_row.get('campus_confidence')}/{spoof_row.get('is_verified')}", spoof_row.get("campus_confidence") == expected_confidence and spoof_row.get("is_verified") == int(expected_confidence))
@@ -355,6 +356,8 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
 
         extra = httpx.post(f"{url}/measurements", json=payload(unexpected="ignored"), headers=auth, timeout=5)
         result("Beklenmeyen JSON alanı", "422", str(extra.status_code), extra.status_code == 422)
+        manual_spoof = httpx.post(f"{url}/measurements", json=payload(verification_method="manual"), headers=auth, timeout=5)
+        result("POST ile verification_method gönderme", "422", str(manual_spoof.status_code), manual_spoof.status_code == 422)
         all_empty = httpx.post(
             f"{url}/measurements",
             json=payload(rtt_ms=None, loss_pct=None, down_mbps=None, up_mbps=None),
@@ -491,6 +494,9 @@ def audit_legacy_schema(root: Path, scratch: Path) -> None:
     old_schema = old_schema.replace(
         "    is_simulated INTEGER NOT NULL DEFAULT 0 CHECK (is_simulated IN (0, 1)),\n", ""
     )
+    old_schema = old_schema.replace("    verification_method TEXT NOT NULL DEFAULT 'server' CHECK (verification_method IN ('server', 'manual')),\n", "")
+    old_schema = old_schema.replace("    verification_note TEXT\n", "")
+    old_schema = old_schema.replace("    timestamp TEXT NOT NULL,\n);", "    timestamp TEXT NOT NULL\n);")
     connection = sqlite3.connect(db_path)
     try:
         connection.executescript(old_schema)
@@ -514,6 +520,7 @@ def audit_legacy_schema(root: Path, scratch: Path) -> None:
         try:
             info = {row[1]: row[3] for row in connection.execute("PRAGMA table_info(measurements)")}
             count = connection.execute("SELECT COUNT(*) FROM measurements").fetchone()[0]
+            method = connection.execute("SELECT verification_method, verification_note FROM measurements LIMIT 1").fetchone()
         finally:
             connection.close()
         nullable = all(info.get(name) == 0 for name in ("rtt_ms", "loss_pct", "down_mbps", "up_mbps"))
@@ -522,7 +529,7 @@ def audit_legacy_schema(root: Path, scratch: Path) -> None:
             "Eski şema geçişi",
             "NULL metrikler kabul edilir ve mevcut kayıt korunur",
             f"nullable={nullable}; kayıt_korundu={count == 1}; /health={health_status}",
-            nullable and count == 1 and health_status == 200,
+            nullable and count == 1 and health_status == 200 and method and method[0] == "server" and method[1] is None and "verification_method" in info and "verification_note" in info,
         )
     finally:
         server.stop()

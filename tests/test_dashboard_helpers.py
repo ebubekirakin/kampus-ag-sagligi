@@ -207,7 +207,8 @@ class TestMatrixAndMasking:
             "is_verified": 1, "is_simulated": 0,
         })
         assert get_record_counts("all", db_path) == {
-            "total": 3, "verified": 2, "unverified": 1, "simulated": 2, "real": 1
+            "total": 3, "verified": 2, "unverified": 1, "simulated": 2, "real": 1,
+            "server_verified": 1, "manual_verified": 0,
         }
         assert get_record_counts("simulated", db_path)["total"] == 2
 

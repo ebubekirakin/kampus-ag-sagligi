@@ -241,6 +241,21 @@ def run_preflight(
     else:
         _print_item("h", True, "data/real.db henüz oluşturulmamış (0 kayıt, bilgi amaçlı).")
 
+    # i) Gerçek DB doğrulama yöntemlerinin tutarlılığı (salt okunur denetim)
+    if not db_file.exists():
+        i_ok, i_msg = True, "real.db henüz yok; tutarlılık kontrolü atlandı."
+    else:
+        try:
+            from tools.check_db_consistency import find_inconsistencies
+            bad_ids = find_inconsistencies(real_cfg)
+            i_ok = not bad_ids
+            i_msg = f"real.db uyumsuz satır: {len(bad_ids)}. İlk 10 id: {', '.join(map(str, bad_ids[:10])) if bad_ids else 'yok'}."
+        except Exception as exc:
+            i_ok, i_msg = False, f"real.db tutarlılık kontrolü çalışmadı ({type(exc).__name__})."
+    _print_item("i", i_ok, i_msg)
+    if not i_ok:
+        failures.append(f"i: {i_msg}")
+
     if failures:
         print(f"HAZIR DEĞİL: {'; '.join(failures)}")
         return 1

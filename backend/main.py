@@ -330,6 +330,8 @@ def create_measurement(
         "is_verified": is_verified,
         "is_simulated": measurement.is_simulated,
         "timestamp": ts,
+        "verification_method": "server",
+        "verification_note": None,
     }
 
     try:
