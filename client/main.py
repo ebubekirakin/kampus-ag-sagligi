@@ -222,11 +222,24 @@ def explain_client_rejection(status_code: int) -> None:
         print(f"  [!] Sunucu isteği reddetti ({status_code}); ölçüm kuyruğa alınmadı.")
 
 
+def wifi_check_status(wifi: dict, known_ssids: list[str]) -> dict[str, bool]:
+    """Gizli değerleri döndürmeden Wi-Fi hazır olma koşullarını hesaplar."""
+    ssid = wifi.get("ssid")
+    return {
+        "Wi-Fi bağlı": bool(wifi.get("connected")),
+        "SSID okundu": bool(ssid),
+        "SSID listede": bool(ssid) and ssid in known_ssids,
+        "BSSID okundu": bool(wifi.get("bssid")),
+        "Rssi okundu": wifi.get("rssi_dbm") is not None,
+    }
+
+
 def perform_single_measurement(
     config: dict,
     zone: str,
     device_hash: str,
     debug: bool = False,
+    allow_no_ssid: bool = False,
 ):
     """Tek bir Wi-Fi ve ağ testi turu gerçekleştirip sonucu sunucuya gönderir."""
     server_url = config.get("server_url", "http://127.0.0.1:8000")
@@ -243,6 +256,11 @@ def perform_single_measurement(
     known_ssids = config.get("campus_ssids", [])
     if not known_ssids:
         print("  [!] campus_ssids ayarı boş.")
+    elif not wifi.get("ssid") and not allow_no_ssid:
+        print("Ağ adı (SSID) okunamadı. Windows Ayarlar > Gizlilik ve güvenlik > Konum bölümünde Konum hizmetleri ve masaüstü uygulamalarının konuma erişimi açık olmalı.")
+        return
+    elif not wifi.get("ssid"):
+        print("  [!] SSID okunamadı; bu ölçüm doğrulanmamış sayılacak.")
     elif wifi.get("ssid") and wifi["ssid"] not in known_ssids:
         print("  [!] Bu ağ kampüs ağı listesinde değil; ölçüm doğrulanmamış sayılacak.")
 
@@ -285,7 +303,7 @@ def perform_single_measurement(
         f"  Gecikme: {rtt_str} | Kayıp: {loss_str} | İndirme: {down_str} | "
         f"Yükleme: {up_str} | Sinyal: {sig_str}"
     )
-    print(f"  SSID: {wifi.get('ssid') or 'Bağlı Değil'} | BSSID: {wifi.get('bssid') or 'Yok'}")
+    print(f"  Wi-Fi bağlantısı: {'Bağlı' if wifi.get('connected') else 'Bağlı değil'} | Ağ bilgisi gizli tutuldu")
     print("-" * 65)
 
     # Ağ ölçümlerinin hiçbiri alınamadıysa sunucuya ve kuyruğa yazma
@@ -315,6 +333,8 @@ def main():
     parser.add_argument("--repeat", type=int, default=1, help="Ölçüm tekrar sayısı (varsayılan: 1)")
     parser.add_argument("--interval", type=int, default=60, help="Tekrarlar arası bekleme saniyesi (varsayılan: 60)")
     parser.add_argument("--debug", action="store_true", help="Detaylı hata ayıklama çıktılarını göster")
+    parser.add_argument("--allow-no-ssid", action="store_true", help="SSID okunamazsa deneme ölçümüne izin ver")
+    parser.add_argument("--check-wifi", action="store_true", help="Yalnızca Wi-Fi hazırlığını denetle")
     args = parser.parse_args()
     if args.repeat < 1:
         parser.error("--repeat en az 1 olmalıdır.")
@@ -328,6 +348,16 @@ def main():
     server_url = config.get("server_url", "http://127.0.0.1:8000")
     api_key = config.get("api_key", "yerel-gelistirme-anahtari")
 
+    if args.check_wifi:
+        wifi = get_wifi_info(debug=False)
+        known = config.get("campus_ssids", [])
+        checks = wifi_check_status(wifi, known)
+        for label, ok in checks.items():
+            print(f"{label}: {'evet' if ok else 'hayır'}")
+        ready = all(checks.values())
+        print("HAZIR" if ready else "HAZIR DEĞİL")
+        return 0 if ready else 1
+
     # Cihaz kimliği (UUID hash)
     raw_device_id = get_or_create_device_id()
     device_hash = hashlib.sha256(raw_device_id.encode()).hexdigest()
@@ -339,6 +369,11 @@ def main():
         parser.error(str(error))
 
     # Varsa önce çevrimdışı kuyruktaki bekleyenleri gönder
+    if config.get("campus_ssids") and not args.allow_no_ssid:
+        wifi_status = get_wifi_info(debug=False)
+        if not wifi_status.get("ssid"):
+            print("Ağ adı (SSID) okunamadı. Windows Ayarlar > Gizlilik ve güvenlik > Konum bölümünde Konum hizmetleri ve masaüstü uygulamalarının konuma erişimi açık olmalı.")
+            raise SystemExit(1)
     send_pending_measurements(server_url, api_key, debug=args.debug)
 
     # Ölçüm döngüsü
@@ -348,6 +383,7 @@ def main():
             zone=selected_zone,
             device_hash=device_hash,
             debug=args.debug,
+            allow_no_ssid=args.allow_no_ssid,
         )
         if round_idx < args.repeat:
             print(f"\nSonraki ölçüm için {args.interval} saniye bekleniyor (Ctrl+C ile durdurabilirsiniz)...")
