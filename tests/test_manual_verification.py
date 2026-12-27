@@ -92,3 +92,19 @@ def test_post_model_rejects_verification_method():
 
     with pytest.raises(Exception):
         MeasurementCreate(device_hash="x", zone="Test", verification_method="manual")
+
+
+def test_manual_verify_skips_backup_when_no_rows_match(tmp_path, monkeypatch, capsys):
+    from tools import manual_verify
+
+    store = SQLiteMeasurementStore(tmp_path / "empty.db")
+    store.init_schema()
+    monkeypatch.setattr(manual_verify, "load_config", lambda: {"database_path": str(store.db_path)})
+    monkeypatch.setattr(manual_verify, "get_store", lambda config: store)
+    monkeypatch.setattr(
+        "sys.argv",
+        ["manual_verify.py", "--apply", "--reason", "test", "--confirm-on-campus"],
+    )
+    assert manual_verify.main() == 0
+    assert "yedek alınmadı" in capsys.readouterr().out
+    assert not store.db_path.with_suffix(".manual-verify.bak").exists()

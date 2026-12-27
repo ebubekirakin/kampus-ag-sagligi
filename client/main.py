@@ -349,7 +349,7 @@ def main():
     api_key = config.get("api_key", "yerel-gelistirme-anahtari")
 
     if args.check_wifi:
-        wifi = get_wifi_info(debug=False)
+        wifi = get_wifi_info(debug=args.debug)
         known = config.get("campus_ssids", [])
         checks = wifi_check_status(wifi, known)
         for label, ok in checks.items():
@@ -393,4 +393,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

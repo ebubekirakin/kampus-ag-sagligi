@@ -25,3 +25,13 @@ def test_missing_ssid_stops_before_network_test_or_send(monkeypatch, capsys):
         {"campus_ssids": ["dummy"]}, "Test alanı", "test-hash"
     )
     assert "Ağ adı (SSID) okunamadı" in capsys.readouterr().out
+
+
+def test_check_wifi_cli_returns_nonzero_when_not_ready(monkeypatch, capsys):
+    from client import main as client_main
+
+    monkeypatch.setattr(client_main, "load_client_config", lambda: {"campus_ssids": ["dummy"]})
+    monkeypatch.setattr(client_main, "get_wifi_info", lambda debug=False: {"connected": False, "ssid": None})
+    monkeypatch.setattr("sys.argv", ["client.main", "--check-wifi"])
+    assert client_main.main() == 1
+    assert "HAZIR DEĞİL" in capsys.readouterr().out

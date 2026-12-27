@@ -39,6 +39,9 @@ def main() -> int:
     if not args.apply:
         print("Kuru çalıştırma; veritabanı değiştirilmedi.")
         return 0
+    if count == 0:
+        print("Doğrulanacak kayıt bulunamadı; yedek alınmadı.")
+        return 0
     note = f"{args.reason.strip()} ({datetime.now(timezone.utc).date().isoformat()})"
     store.backup_to(store.db_path.with_suffix(".manual-verify.bak"))
     changed = store.manual_verify_measurements(

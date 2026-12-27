@@ -86,7 +86,7 @@ $env:NETNABIZ_CONFIG = "config.real.toml"
 uvicorn backend.main:app --reload --no-access-log --no-proxy-headers
 ```
 
-Yeni bir PowerShell penceresinde istemcinin `client/client_config.toml` içindeki sunucu adresini ve `api_key` değerini gerçek sunucu ayarlarıyla aynı yap; istemci açık sunucudan `GET /zones` ile bölge listesini çeker, sunucu kapalıysa yerel yedek listeye düşer. Bu nedenle sunucudaki ve yerel yedek listedeki bölgelerin aynı olması gerekir. İstemciyi örneğin `python -m client.main --repeat 5 --interval 300` ile çalıştır; her ölçüm yaklaşık 7 MB trafik kullanabilir. Analiz ve panel için ilgili PowerShell pencerelerinde aynı gerçek config yolunu seç:
+Yeni bir PowerShell penceresinde istemcinin `client/client_config.toml` içindeki sunucu adresini ve `api_key` değerini gerçek sunucu ayarlarıyla aynı yap; istemci açık sunucudan `GET /zones` ile bölge listesini çeker, sunucu kapalıysa yerel yedek listeye düşer. Bu nedenle sunucudaki ve yerel yedek listedeki bölgelerin aynı olması gerekir. Ölçüme başlamadan önce `python -m client.main --check-wifi` ile `HAZIR` çıktısını doğrula; ardından istemciyi örneğin `python -m client.main --repeat 5 --interval 300` ile çalıştır (her ölçüm yaklaşık 7 MB trafik kullanabilir). Analiz ve panel için ilgili PowerShell pencerelerinde aynı gerçek config yolunu seç:
 
 ```powershell
 $env:NETNABIZ_CONFIG = "config.real.toml"
