@@ -198,6 +198,38 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
         auth = {"X-API-Key": API_KEY}
         health_response = httpx.get(f"{url}/health", timeout=3)
         result("GET /health", "200", str(health_response.status_code))
+        public_summary_response = httpx.get(f"{url}/api/public/summary", timeout=3)
+        public_zones_response = httpx.get(f"{url}/api/public/zones", timeout=3)
+        public_map_response = httpx.get(f"{url}/api/public/campus-map", timeout=3)
+        public_best_response = httpx.get(f"{url}/api/public/best-spot?day=weekday&hour=12", timeout=3)
+        public_headers_ok = public_summary_response.headers.get("Cache-Control") == "public, max-age=60"
+        public_payload = " ".join(response.text for response in (
+            public_summary_response, public_zones_response, public_map_response, public_best_response
+        )).casefold()
+        public_private_data = bool(re.search(
+            r'"(?:ssid|bssid|device_hash|verification_method|verification_note|id)"|'
+            r'(?:[0-9a-f]{2}:){5}[0-9a-f]{2}|\bap-[0-9]+\b|'
+            r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d|'
+            r'\d{4}-\d\d-\d\d \d\d:\d\d:\d\d',
+            public_payload,
+            re.IGNORECASE,
+        ))
+        result(
+            "Öğrenci API genel uçları ve önbellek başlığı",
+            "dört uç 200 ve public max-age=60",
+            f"{public_summary_response.status_code}/{public_zones_response.status_code}/"
+            f"{public_map_response.status_code}/{public_best_response.status_code}; başlık={public_headers_ok}",
+            all(response.status_code == 200 for response in (
+                public_summary_response, public_zones_response, public_map_response, public_best_response
+            )) and public_headers_ok,
+        )
+        result("Öğrenci API gizlilik alanları", "yasak alan yok", "bulundu" if public_private_data else "yok", not public_private_data)
+        public_method_statuses = [
+            httpx.post(f"{url}/api/public/summary", json={}, timeout=3).status_code,
+            httpx.put(f"{url}/api/public/zones", json={}, timeout=3).status_code,
+            httpx.delete(f"{url}/api/public/zones", timeout=3).status_code,
+        ]
+        result("Öğrenci API yalnızca GET", "405/405/405", "/".join(map(str, public_method_statuses)), public_method_statuses == [405, 405, 405])
         expected_headers = {
             "X-Content-Type-Options": "nosniff",
             "X-Frame-Options": "DENY",

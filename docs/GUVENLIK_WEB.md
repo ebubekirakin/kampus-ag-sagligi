@@ -16,7 +16,9 @@ Tüm yanıtlarda `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` 
 
 ## Gizlilik
 
-F1b adımında doldurulacaktır. Bu iskelet ölçüm verisi göstermez veya toplamaz.
+Öğrenci API'si yalnızca seçili `public_data` türündeki doğrulanmış ölçümlerden türetilmiş özetleri verir. Yanıtlarda SSID, BSSID, cihaz kimliği, erişim noktası adı veya takma adı, ham ölçüm satırı, kayıt kimliği, dakika/saniye düzeyinde zaman, doğrulama yöntemi/sayısı, yönetici teşhisi ve yapay zekâ metni bulunmaz. Bölge başına ölçüm sayısı tam sayı olarak gösterilmez; `analytics.min_samples` eşiğinin altındaki bölgelerde tüm sayısal ölçüm alanları `null` ve durum `veri-yok` olur. Saatlik gecikme değeri için ilgili saatte en az üç ölçüm gerekir.
+
+Öğrenci uçları salt okunur depolama katmanını kullanır. Yanıtlar bellekte 60 saniye önbelleğe alınır; istemci başına dakikada 60 istek sınırı uygulanır. Hız sınırı için doğrudan bağlantı adresi yalnızca işlem belleğinde tutulur; `X-Forwarded-For` kullanılmaz ve IP'nin erişim kaydına yazılmaması için sunucu `--no-access-log` ile başlatılmalıdır. Bu uçlar gizlilik amacıyla ham alan döndürmese de sunucu ve veritabanı işletim ortamının güvenliği ayrıca korunmalıdır.
 
 ## Bilinen sınırlar
 

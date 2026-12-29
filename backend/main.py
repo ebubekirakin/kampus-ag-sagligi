@@ -79,6 +79,8 @@ async def add_security_headers(request: Request, call_next):
         response.headers["Content-Security-Policy"] = SECURITY_CSP
     if path == "/yonetim" or path.startswith("/yonetim/") or path == "/api/admin" or path.startswith("/api/admin/"):
         response.headers["Cache-Control"] = "no-store"
+    if path.startswith("/api/public/"):
+        response.headers["Cache-Control"] = "public, max-age=60" if response.status_code != 429 else "no-store"
     return response
 
 
@@ -467,4 +469,19 @@ app.mount(
     StaticFiles(directory=WEB_DIR / "assets", check_dir=True),
     name="web-assets",
 )
+
+
+from backend.public_api import (
+    public_best_spot,
+    public_campus_map,
+    public_summary,
+    public_zone_detail,
+    public_zones,
+)
+
+app.add_api_route("/api/public/summary", public_summary, methods=["GET"], include_in_schema=True)
+app.add_api_route("/api/public/zones", public_zones, methods=["GET"], include_in_schema=True)
+app.add_api_route("/api/public/zones/{slug}", public_zone_detail, methods=["GET"], include_in_schema=True)
+app.add_api_route("/api/public/campus-map", public_campus_map, methods=["GET"], include_in_schema=True)
+app.add_api_route("/api/public/best-spot", public_best_spot, methods=["GET"], include_in_schema=True)
 
