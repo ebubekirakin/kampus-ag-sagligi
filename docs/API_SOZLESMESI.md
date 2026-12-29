@@ -87,3 +87,100 @@ Bina → kat → bölge hiyerarşisini, slug, ad, skor ve durumla verir. Veri ol
 ## `GET /api/public/best-spot?day=weekday|weekend&hour=0-23`
 
 Mevsimsel gecikme tahminiyle en düşük gecikmeli, yeterli verisi olan bölgeyi önerir. Geçersiz parametre `422`; uygun bölge yoksa `null` döner.
+
+---
+
+# Yönetici API sözleşmesi
+
+Yönetici uçlarının tümü geçerli `nn_oturum` çerezi gerektirir (`401` oturumsuz ret); tüm yanıtlarda `Cache-Control: no-store` başlığı gönderilir. `PATCH` isteği ayrıca `X-CSRF-Token` başlığını ve varsa `Origin` / `Host` eşleşmesini zorunlu kılar (`403` CSRF/Origin hatası). Yönetici uçları `public_data` ayarını kullanmaz; sunucunun çalıştığı ortamdaki (`NETNABIZ_CONFIG`) veritabanından okur ve yanıtlarda `veri_turu` alanını döner. Analiz hesapları bellekte 60 saniye önbelleğe alınır; ancak sorun durumları (`issue_status`) önbellekten bağımsız olarak her istekte veritabanından taze birleştirilir.
+
+Yönetici yanıtlarında da ham BSSID, SSID, `device_hash`, ham ölçüm satırı veya kayıt `id`'si yer almaz; erişim noktaları yalnızca `AP-1, AP-2...` takma adıyla gösterilir.
+
+## Önem (`onem`) kuralı
+
+- `"yuksek"`: Arızalı erişim noktası (`faulty_ap`) kural teşhisleri.
+- `"orta"`: Yoğun saatlerde tıkanıklık (`congestion`) ve kapsama eksikliği (`poor_coverage`) kural teşhisleri.
+- `"dusuk"`: İstatistiksel MAD Z-skoru anomalileri (`detect_anomalies`).
+
+## `GET /api/admin/overview`
+
+Kampüs skoru, açık sorun sayısı, toplam ölçüm ve elle doğrulanan sayısı KPI'larını, hafta içi 24 saatlik bölge × saat medyan gecikme tablosunu (saatte en az 3 ölçüm yoksa `null`) ve en fazla 3 öncelikli sorunu döner.
+
+Örnek yanıt (gerçek çıktıdan kısaltılmıştır):
+
+```json
+{
+  "veri_turu": "simulated",
+  "kpi": {
+    "kampus_skoru": 80.6,
+    "acik_sorun_sayisi": 39,
+    "toplam_olcum": 1212,
+    "elle_dogrulanan_sayisi": 0
+  },
+  "bolge_saat_tablosu": [
+    {
+      "slug": "kutuphane-1-kat-okuma-salonu",
+      "ad": "Kütüphane 1. kat Okuma salonu",
+      "saatlik_medyan_gecikme_ms": [37.6, 30.3, 27.2, 31.6]
+    }
+  ],
+  "oncelikli_sorunlar": [
+    {
+      "issue_id": "db079a67119e",
+      "tur": "Kapsama eksikliği",
+      "bolge_slug": "muhendislik-b-blok-2-kat-derslik-koridoru",
+      "bolge_adi": "Mühendislik B Blok 2. kat Derslik koridoru",
+      "ap_takma_adi": null,
+      "zaman_penceresi": "Sürekli",
+      "kanit": "Medyan sinyal -81.1 dBm (eşik <= -75.0 dBm) ve medyan indirme hızı 3.2 Mbps (eşik <= 5.0 Mbps)",
+      "onem": "orta",
+      "durum": "acik",
+      "not": null,
+      "guncelleme_zamani": null
+    }
+  ]
+}
+```
+
+## `GET /api/admin/issues?status=acik|inceleniyor|cozuldu`
+
+Kural teşhislerini ve anomalileri kararlı `issue_id` (tür, bölge, AP takma adı ve zaman penceresi SHA-256 özetinin ilk 12 karakteri) ve güncel durum/not bilgisiyle listeler.
+
+## `PATCH /api/admin/issues/{issue_id}`
+
+Gövde: `{"status": "acik" | "inceleniyor" | "cozuldu", "note": "..." }`. `X-CSRF-Token` zorunludur. Not en fazla 300 karakterdir, denetim karakterleri temizlenir ve düz metin olarak saklanır (HTML kaçışı çıktıyı gösteren istemcinin sorumluluğundadır). Bilinmeyen `issue_id` `404` döner.
+
+## `GET /api/admin/trends?zone=<slug>&metric=latency|loss|download&days=14`
+
+Seçilen bölge için hafta içi/hafta sonu saatlik medyanları, son `days` (1–30) günlük seriyi ve tahmin MAE karşılaştırmasını döner. Bilinmeyen bölge `404`, geçersiz parametre `422` döner.
+
+## `GET /api/admin/aps`
+
+AP takma adı bazında medyan paket kaybı, örnek sayısı, yapılandırılmış kayıp eşiği ve bölge slug'ını döner.
+
+Örnek yanıt (gerçek çıktıdan kısaltılmıştır):
+
+```json
+{
+  "veri_turu": "simulated",
+  "esik_kayip_pct": 8.0,
+  "erisim_noktalari": [
+    {
+      "ap_takma_adi": "AP-1",
+      "bolge_slug": "kutuphane-1-kat-okuma-salonu",
+      "bolge_adi": "Kütüphane 1. kat Okuma salonu",
+      "medyan_kayip_pct": 0.45,
+      "ornek_sayisi": 96,
+      "esik_kayip_pct": 8.0
+    }
+  ]
+}
+```
+
+## `GET /api/admin/data-quality`
+
+Kayıt sayıları (toplam, simüle, gerçek, sunucu/elle doğrulama, doğrulanmamış), ilk/son ölçüm zamanı ve bölge bazında Türkiye saati (`UTC+3`) dilimi kapsamına göre hedef eksiklerini (`30 ölçüm`, `3 gün`, `4 saat dilimi`) döner.
+
+## `GET /api/admin/llm-report`
+
+`data/llm_reports` içindeki en son gerçek (`mocked: false`) kayıtlı raporu ve enjeksiyon test sonucunu döner; modeli çağırmaz. Kayıt yoksa `200` ve `{"var": false}` döner. `rapor_metni` güvenilmez düz metindir; arayüzde HTML kaçışı uygulanmadan veya `textContent` olmadan basılmamalıdır.

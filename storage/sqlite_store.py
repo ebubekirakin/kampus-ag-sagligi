@@ -39,6 +39,17 @@ CREATE TABLE IF NOT EXISTS measurements (
 );
 """
 
+CREATE_ISSUE_STATUS_SQL = """
+CREATE TABLE IF NOT EXISTS issue_status (
+    issue_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL CHECK (status IN ('acik', 'inceleniyor', 'cozuldu')),
+    note TEXT,
+    updated_at TEXT NOT NULL
+);
+"""
+
+VALID_ISSUE_STATUSES = ("acik", "inceleniyor", "cozuldu")
+
 MEASUREMENT_COLUMNS = (
     "id", "device_hash", "source", "ssid", "bssid", "rssi_dbm", "rtt_ms",
     "loss_pct", "down_mbps", "up_mbps", "building", "floor", "zone",
@@ -111,6 +122,7 @@ class SQLiteMeasurementStore:
         """Tabloyu oluşturur, WAL modunu doğrular ve eski şemaları geçirir."""
         with self._write_connection() as conn:
             conn.execute(CREATE_TABLE_SQL)
+            conn.execute(CREATE_ISSUE_STATUS_SQL)
             # Simüle kolon geçişi
             columns = {row["name"] for row in conn.execute("PRAGMA table_info(measurements)")}
             if "is_simulated" not in columns:
@@ -337,3 +349,61 @@ class SQLiteMeasurementStore:
                 (note,),
             )
             return cursor.rowcount
+
+    def get_issue_statuses(self) -> dict[str, dict[str, Any]]:
+        """Kayıtlı sorun durumlarını salt okunur bağlantıyla döner."""
+        if not self.db_path.exists():
+            return {}
+        conn = self._get_ro_connection()
+        try:
+            has_table = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'issue_status';"
+            ).fetchone()
+            if not has_table:
+                return {}
+            rows = conn.execute(
+                "SELECT issue_id, status, note, updated_at FROM issue_status;"
+            ).fetchall()
+            return {
+                str(row["issue_id"]): {
+                    "issue_id": str(row["issue_id"]),
+                    "status": str(row["status"]),
+                    "note": row["note"],
+                    "updated_at": str(row["updated_at"]),
+                }
+                for row in rows
+            }
+        finally:
+            conn.close()
+
+    def set_issue_status(
+        self,
+        issue_id: str,
+        status: Literal["acik", "inceleniyor", "cozuldu"],
+        note: str | None,
+        updated_at: str,
+    ) -> dict[str, Any]:
+        """Sorun durumunu ve notunu kalıcı olarak kaydeder veya günceller."""
+        if status not in VALID_ISSUE_STATUSES:
+            raise ValueError("Geçersiz sorun durumu; 'acik', 'inceleniyor' veya 'cozuldu' olmalıdır.")
+        if note is not None and len(note) > 300:
+            raise ValueError("Sorun notu en fazla 300 karakter olabilir.")
+        with self._write_connection() as conn:
+            conn.execute(CREATE_ISSUE_STATUS_SQL)
+            conn.execute(
+                """
+                INSERT INTO issue_status (issue_id, status, note, updated_at)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(issue_id) DO UPDATE SET
+                    status = excluded.status,
+                    note = excluded.note,
+                    updated_at = excluded.updated_at;
+                """,
+                (issue_id, status, note, updated_at),
+            )
+        return {
+            "issue_id": issue_id,
+            "status": status,
+            "note": note,
+            "updated_at": updated_at,
+        }

@@ -585,3 +585,22 @@ def admin_ping(session: dict = Depends(require_admin_session)):
     """Oturum zorunluluğunu doğrulayan basit yönetici ucu."""
     return {"status": "ok", "username": session["username"]}
 
+
+from backend.admin_api import (
+    admin_aps,
+    admin_data_quality,
+    admin_issues,
+    admin_llm_report,
+    admin_overview,
+    admin_trends,
+    admin_update_issue_status,
+)
+
+app.add_api_route("/api/admin/overview", admin_overview, methods=["GET"], include_in_schema=True)
+app.add_api_route("/api/admin/issues", admin_issues, methods=["GET"], include_in_schema=True)
+app.add_api_route("/api/admin/issues/{issue_id}", admin_update_issue_status, methods=["PATCH"], include_in_schema=True)
+app.add_api_route("/api/admin/trends", admin_trends, methods=["GET"], include_in_schema=True)
+app.add_api_route("/api/admin/aps", admin_aps, methods=["GET"], include_in_schema=True)
+app.add_api_route("/api/admin/data-quality", admin_data_quality, methods=["GET"], include_in_schema=True)
+app.add_api_route("/api/admin/llm-report", admin_llm_report, methods=["GET"], include_in_schema=True)
+

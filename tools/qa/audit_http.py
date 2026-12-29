@@ -674,11 +674,12 @@ def audit_admin_auth(root: Path, scratch: Path) -> None:
         url = server.url
         unauth_me = httpx.get(f"{url}/api/admin/me", timeout=3)
         unauth_ping = httpx.get(f"{url}/api/admin/ping", timeout=3)
+        unauth_overview = httpx.get(f"{url}/api/admin/overview", timeout=3)
         result(
             "Oturumsuz yönetici uçları",
-            "401/401",
-            f"{unauth_me.status_code}/{unauth_ping.status_code}",
-            unauth_me.status_code == 401 and unauth_ping.status_code == 401,
+            "401/401/401",
+            f"{unauth_me.status_code}/{unauth_ping.status_code}/{unauth_overview.status_code}",
+            unauth_me.status_code == 401 and unauth_ping.status_code == 401 and unauth_overview.status_code == 401,
         )
 
         with httpx.Client(base_url=url, timeout=5) as client:
@@ -712,6 +713,30 @@ def audit_admin_auth(root: Path, scratch: Path) -> None:
                 "403/403",
                 f"{no_csrf.status_code}/{bad_origin.status_code}",
                 no_csrf.status_code == 403 and bad_origin.status_code == 403,
+            )
+
+            admin_gets = [
+                client.get("/api/admin/overview"),
+                client.get("/api/admin/issues"),
+                client.get("/api/admin/aps"),
+                client.get("/api/admin/data-quality"),
+                client.get("/api/admin/llm-report"),
+            ]
+            trends_404 = client.get("/api/admin/trends?zone=olmayan-bolge&metric=latency&days=14")
+            patch_no_csrf = client.patch("/api/admin/issues/000000000000", json={"status": "inceleniyor"})
+            patch_unknown = client.patch(
+                "/api/admin/issues/000000000000",
+                json={"status": "inceleniyor"},
+                headers={"X-CSRF-Token": csrf_token},
+            )
+            result(
+                "Yönetici veri uçları ve PATCH koruması",
+                "tüm GET 200, trends 404, PATCH CSRF 403, bilinmeyen 404",
+                f"{[r.status_code for r in admin_gets]}/{trends_404.status_code}/{patch_no_csrf.status_code}/{patch_unknown.status_code}",
+                all(r.status_code == 200 for r in admin_gets)
+                and trends_404.status_code == 404
+                and patch_no_csrf.status_code == 403
+                and patch_unknown.status_code == 404,
             )
 
             logged_out = client.post("/api/admin/logout", headers={"X-CSRF-Token": csrf_token})

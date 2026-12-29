@@ -16,13 +16,20 @@ from backend.config import BASE_DIR
 def generate_ap_aliases(all_bssids: list[str]) -> dict[str, str]:
     """
     Ham BSSID adreslerini sıralı biçimde AP-1, AP-2 gibi anonim rumuzlara çevirir.
-    Boş veya geçersiz BSSID'leri atlar.
+    Boş veya geçersiz BSSID'leri atlar. Dosya yazmayan saf işlevdir.
     """
     clean_bssids = sorted(list(set(b for b in all_bssids if b and str(b).strip() != "")))
     alias_map = {}
     for idx, bssid in enumerate(clean_bssids, start=1):
         alias_map[bssid] = f"AP-{idx}"
     return alias_map
+
+
+def build_ap_alias_map(df: Any) -> dict[str, str]:
+    """DataFrame içindeki BSSID sütunundan dosya yazmadan AP-n eşleme sözlüğü üretir."""
+    if df is None or getattr(df, "empty", True) or "bssid" not in df.columns:
+        return {}
+    return generate_ap_aliases(df["bssid"].dropna().tolist())
 
 
 def mask_issues_bssids(issues: list[dict[str, Any]], alias_map: dict[str, str]) -> list[dict[str, Any]]:

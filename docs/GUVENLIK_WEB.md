@@ -23,6 +23,12 @@ Yönetici girişi `POST /api/admin/login` üzerinden yapılır. Kullanıcı paro
 
 Öğrenci API'si yalnızca seçili `public_data` türündeki doğrulanmış ölçümlerden türetilmiş özetleri verir. Yanıtlarda SSID, BSSID, cihaz kimliği, erişim noktası adı veya takma adı, ham ölçüm satırı, kayıt kimliği, dakika/saniye düzeyinde zaman, doğrulama yöntemi/sayısı, yönetici teşhisi ve yapay zekâ metni bulunmaz. Bölge başına ölçüm sayısı tam sayı olarak gösterilmez; `analytics.min_samples` eşiğinin altındaki bölgelerde tüm sayısal ölçüm alanları `null` ve durum `veri-yok` olur. Saatlik gecikme değeri için ilgili saatte en az üç ölçüm gerekir.
 
+## Yönetici veri güvenliği
+
+Oturum zorunlu yönetici veri uçları (`/api/admin/overview`, `/issues`, `/trends`, `/aps`, `/data-quality`, `/llm-report`) da ham BSSID, SSID, cihaz kimliği, ham ölçüm satırı ve kayıt kimliği döndürmez. Erişim noktaları yalnızca dosya yazmayan saf işlev (`analytics.summary.build_ap_alias_map` / `generate_ap_aliases`) ile `AP-1, AP-2...` takma adlarına dönüştürülür.
+
+`GET /api/admin/llm-report` içindeki `rapor_metni` yerel model çıktısı olduğundan güvenilmez veri kabul edilir; `PATCH /api/admin/issues/{issue_id}` ile kaydedilen `note` alanı da denetim karakterleri temizlenmiş düz metin olarak saklanır. Bu metinler API'den düz metin döner ve tarayıcı arayüzünde mutlaka `textContent` veya HTML kaçışı ile gösterilmelidir.
+
 Öğrenci uçları salt okunur depolama katmanını kullanır. Yanıtlar bellekte 60 saniye önbelleğe alınır; istemci başına dakikada 60 istek sınırı uygulanır. Hız sınırı için doğrudan bağlantı adresi yalnızca işlem belleğinde tutulur; `X-Forwarded-For` kullanılmaz ve IP'nin erişim kaydına yazılmaması için sunucu `--no-access-log` ile başlatılmalıdır. Bu uçlar gizlilik amacıyla ham alan döndürmese de sunucu ve veritabanı işletim ortamının güvenliği ayrıca korunmalıdır.
 
 ## Bilinen sınırlar

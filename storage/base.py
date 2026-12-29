@@ -38,3 +38,17 @@ class MeasurementStore(Protocol):
     def count_summary(self, data_kind: Literal["simulated", "real", "all"] = "all") -> dict[str, int]:
         """Kayıt sayılarını; server_verified ve manual_verified adetlerini de döner."""
         ...
+
+    def get_issue_statuses(self) -> dict[str, dict[str, Any]]:
+        """Kayıtlı sorun durumlarını issue_id anahtarıyla döner."""
+        ...
+
+    def set_issue_status(
+        self,
+        issue_id: str,
+        status: Literal["acik", "inceleniyor", "cozuldu"],
+        note: str | None,
+        updated_at: str,
+    ) -> dict[str, Any]:
+        """Bir sorunun durumunu, notunu ve güncelleme zamanını kaydeder."""
+        ...

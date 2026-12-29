@@ -280,3 +280,20 @@ class TestArchitectureRules:
         with pytest.raises(ValueError, match="Desteklenmeyen veritabanı depolama motoru"):
             get_store({"storage": {"backend": "unknown"}})
 
+    def test_issue_status_insert_update_and_migration(self, tmp_path: Path):
+        store = SQLiteMeasurementStore(tmp_path / "issue_contract.db")
+        store.init_schema()
+        assert store.get_issue_statuses() == {}
+
+        saved = store.set_issue_status("abc123def456", "inceleniyor", "Kontrol ediliyor", "2026-12-29T10:00:00+00:00")
+        assert saved["status"] == "inceleniyor"
+        assert store.get_issue_statuses()["abc123def456"]["note"] == "Kontrol ediliyor"
+
+        store.set_issue_status("abc123def456", "cozuldu", "Tamam", "2026-12-29T11:00:00+00:00")
+        assert store.get_issue_statuses()["abc123def456"]["status"] == "cozuldu"
+
+        with pytest.raises(ValueError):
+            store.set_issue_status("abc123def456", "gecersiz", None, "2026-12-29T11:00:00+00:00")
+        with pytest.raises(ValueError):
+            store.set_issue_status("abc123def456", "acik", "x" * 301, "2026-12-29T11:00:00+00:00")
+
