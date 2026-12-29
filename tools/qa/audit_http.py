@@ -650,6 +650,98 @@ def audit_locked_database(root: Path, scratch: Path) -> None:
         server.stop()
 
 
+def audit_admin_auth(root: Path, scratch: Path) -> None:
+    """Yönetici girişi, çerez bayrakları, CSRF, kaba kuvvet kilidi ve çıkışı denetler."""
+    admin_root = scratch / "admin-auth-copy"
+    admin_root.mkdir()
+    archive_repository(admin_root)
+    config_path = prepare_config(admin_root, False)
+    admin_file = scratch / "audit_admin_users.json"
+
+    from tools.create_admin import save_admin_user
+    save_admin_user(admin_file, "qa_admin", "Qa-Test-Sifre-9876!")
+    config_text = config_path.read_text(encoding="utf-8")
+    config_text = re.sub(
+        r'admin_users_file\s*=\s*"[^"]+"',
+        f'admin_users_file = "{admin_file.as_posix()}"',
+        config_text,
+    )
+    config_path.write_text(config_text, encoding="utf-8")
+
+    server = LocalServer(admin_root, config_path, scratch / "admin-auth.log")
+    server.start()
+    try:
+        url = server.url
+        unauth_me = httpx.get(f"{url}/api/admin/me", timeout=3)
+        unauth_ping = httpx.get(f"{url}/api/admin/ping", timeout=3)
+        result(
+            "Oturumsuz yönetici uçları",
+            "401/401",
+            f"{unauth_me.status_code}/{unauth_ping.status_code}",
+            unauth_me.status_code == 401 and unauth_ping.status_code == 401,
+        )
+
+        with httpx.Client(base_url=url, timeout=5) as client:
+            ok_login = client.post(
+                "/api/admin/login",
+                json={"username": "qa_admin", "password": "Qa-Test-Sifre-9876!"},
+            )
+            set_cookie = ok_login.headers.get("set-cookie", "")
+            csrf_token = ok_login.json().get("csrf_token", "") if ok_login.status_code == 200 else ""
+            flags_ok = (
+                "nn_oturum=" in set_cookie
+                and "httponly" in set_cookie.casefold()
+                and "samesite=strict" in set_cookie.casefold()
+                and "path=/" in set_cookie.casefold()
+            )
+            no_store_ok = "no-store" in ok_login.headers.get("Cache-Control", "")
+            result(
+                "Yönetici girişi ve çerez bayrakları",
+                "200, HttpOnly/SameSite=Strict/Path=/, no-store",
+                f"durum={ok_login.status_code}; bayrak={flags_ok}; no_store={no_store_ok}",
+                ok_login.status_code == 200 and flags_ok and no_store_ok and bool(csrf_token),
+            )
+
+            no_csrf = client.post("/api/admin/logout")
+            bad_origin = client.post(
+                "/api/admin/logout",
+                headers={"X-CSRF-Token": csrf_token, "Origin": "https://evil.example"},
+            )
+            result(
+                "CSRF ve Origin koruması",
+                "403/403",
+                f"{no_csrf.status_code}/{bad_origin.status_code}",
+                no_csrf.status_code == 403 and bad_origin.status_code == 403,
+            )
+
+            logged_out = client.post("/api/admin/logout", headers={"X-CSRF-Token": csrf_token})
+            after_logout = client.get("/api/admin/me")
+            result(
+                "Yönetici çıkış ve oturum silme",
+                "200 sonra 401",
+                f"{logged_out.status_code} -> {after_logout.status_code}",
+                logged_out.status_code == 200 and after_logout.status_code == 401,
+            )
+
+            for _ in range(5):
+                client.post(
+                    "/api/admin/login",
+                    json={"username": "qa_admin", "password": "wrong-password-1"},
+                )
+            locked = client.post(
+                "/api/admin/login",
+                json={"username": "qa_admin", "password": "Qa-Test-Sifre-9876!"},
+            )
+            result(
+                "Yönetici kaba kuvvet kilidi",
+                "429 ve Retry-After",
+                f"durum={locked.status_code}; retry={locked.headers.get('Retry-After')}",
+                locked.status_code == 429 and bool(locked.headers.get("Retry-After")),
+            )
+    finally:
+        server.stop()
+
+
 def main() -> None:
     # Yerel denetim istekleri ortam proxy ayarlarına yönelmemelidir.
     os.environ["NO_PROXY"] = "127.0.0.1,localhost"
@@ -671,6 +763,7 @@ def main() -> None:
         audit_ssid_verification(clean, scratch)
         audit_legacy_schema(clean, scratch)
         audit_locked_database(clean, scratch)
+        audit_admin_auth(clean, scratch)
         print("Geçici sunucular ve çalışma kopyası kapanışta temizlendi.")
         failures = sum(status != "BEKLENDİ" for _, status in AUDIT_RESULTS)
         print(f"HTTP denetim özeti: {len(AUDIT_RESULTS) - failures} geçti, {failures} bulgu/farklı.")

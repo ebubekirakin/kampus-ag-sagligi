@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -255,6 +256,22 @@ def run_preflight(
     _print_item("i", i_ok, i_msg)
     if not i_ok:
         failures.append(f"i: {i_msg}")
+
+    # j) Yönetici kullanıcısı tanımlı mı? (bilgi amaçlı, KALDI sayılmaz; içerik yazdırılmaz)
+    admin_raw = real_cfg.get("admin_users_file") or "data/admin_users.json"
+    admin_file = Path(str(admin_raw))
+    if not admin_file.is_absolute():
+        admin_file = base_dir / admin_file
+    if admin_file.exists():
+        try:
+            admin_data = json.loads(admin_file.read_text(encoding="utf-8"))
+            admin_users = admin_data.get("users") if isinstance(admin_data, dict) else None
+            admin_count = len(admin_users) if isinstance(admin_users, dict) else 0
+            _print_item("j", True, f"Yönetici dosyası mevcut; tanımlı yönetici sayısı: {admin_count} (bilgi amaçlı).")
+        except (OSError, json.JSONDecodeError):
+            _print_item("j", True, "Yönetici dosyası mevcut ancak okunamadı (bilgi amaçlı).")
+    else:
+        _print_item("j", True, "Yönetici dosyası henüz oluşturulmamış (0 yönetici, bilgi amaçlı).")
 
     if failures:
         print(f"HAZIR DEĞİL: {'; '.join(failures)}")

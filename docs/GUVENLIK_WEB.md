@@ -12,7 +12,12 @@ Tüm yanıtlarda `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` 
 
 ## Çerez ve oturum
 
-`session_hours` ve `secure_cookies` ayarları sonraki F1c adımında kullanılacaktır. Bu iskelet henüz çerez veya oturum oluşturmaz. `secure_cookies`, HTTPS arkasında `true` yapılmalıdır.
+Yönetici girişi `POST /api/admin/login` üzerinden yapılır. Kullanıcı parolaları `tools/create_admin.py` ile `PBKDF2-HMAC-SHA256` (en az `600000` yineleme, rastgele 16 bayt tuz) kullanılarak özetlenir; düz metin parola saklanmaz ve `hmac.compare_digest` ile doğrulanır.
+
+- **Çerez bayrakları:** Oturum kimliği `secrets.token_urlsafe(32)` ile üretilir ve `nn_oturum` çerezine `HttpOnly`, `SameSite=Strict`, `Path=/` bayraklarıyla yazılır. `Secure` bayrağı yalnızca `secure_cookies = true` iken eklenir (HTTPS arkasında mutlaka `true` yapılmalıdır). Oturum kimliği sunucu loglarına yazılmaz.
+- **CSRF tasarımı:** Giriş ve `/api/admin/me` yanıtı oturuma bağlı rastgele bir `csrf_token` döner. Tarayıcı tarafındaki yönetici kodu bu belirteci yalnızca sayfa belleğinde tutar (`localStorage` kullanılmaz). Durum değiştiren yönetici isteklerinde `X-CSRF-Token` başlığı zorunludur ve varsa `Origin` başlığının `Host` ile eşleşmesi gerekir; aksi halde `403` dönülür.
+- **Kaba kuvvet koruması:** Doğrudan bağlantı adresi (`request.client.host`, `X-Forwarded-For` dikkate alınmaz) ve kullanıcı adı başına 5 başarısız denemede ilgili hesap + adres ikilisi 15 dakika kilitlenir (`429` ve `Retry-After`). Başarısız girişlerde kısa sabit gecikme uygulanır ve kullanıcı var/yok ayrımı yapılmadan aynı genel hata mesajı dönülür.
+- **Süre ve sınırlar:** Oturumlar tek süreç içinde, sunucu belleğinde tutulur ve `session_hours` mutlak süresine tabidir. Sunucu yeniden başlatıldığında tüm aktif oturumlar düşer. Parola sıfırlama için ayrı bir e-posta/kurtarma akışı yoktur; yönetici parolası `python tools/create_admin.py` ile açık `"evet"` onayı verilerek üzerine yazılır.
 
 ## Gizlilik
 
@@ -22,4 +27,4 @@ Tüm yanıtlarda `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` 
 
 ## Bilinen sınırlar
 
-Yönetici adresi bir giriş sistemi değildir. API uçlarının mevcut kimlik doğrulama davranışı bu adımda değişmemiştir. Uygulama yalnızca güvenilen yerel ağda çalıştırılmalıdır.
+Oturum deposu tek sunucu süreci belleğindedir; çoklu işçi (multi-worker) veya sunucu yeniden başlatmalarında oturumlar paylaşılmaz ve düşer. API ölçüm uçlarının (`POST /measurements`, `GET /measurements`) mevcut anahtar tabanlı doğrulaması korunmuştur. Uygulama yalnızca güvenilen yerel ağda veya TLS sonlandırmalı ters vekil arkasında çalıştırılmalıdır.

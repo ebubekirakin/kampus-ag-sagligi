@@ -8,8 +8,20 @@
   <script src="/assets/yonetim.js" defer></script>
 </head>
 <body>
-  <main>
-    <h1>Yönetici paneli (yer tutucu)</h1>
+  <main class="card">
+    <h1>NetNabız Yönetici</h1>
+    <form id="login-form" class="stack" autocomplete="off">
+      <label for="username">Kullanıcı adı</label>
+      <input id="username" name="username" type="text" maxlength="64" required autocomplete="username">
+      <label for="password">Şifre</label>
+      <input id="password" name="password" type="password" maxlength="256" required autocomplete="current-password">
+      <button type="submit">Giriş yap</button>
+      <p id="login-error" class="error-text" role="alert"></p>
+    </form>
+    <section id="admin-session" class="stack hidden">
+      <p id="session-user"></p>
+      <button id="logout-btn" type="button">Çıkış yap</button>
+    </section>
   </main>
 </body>
 </html>

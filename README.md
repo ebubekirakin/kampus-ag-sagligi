@@ -94,6 +94,14 @@ python -m analytics.run --data real
 streamlit run dashboard/app.py
 ```
 
+## Yönetici hesabı oluşturma
+
+Web yönetici paneli (`/yonetim`) için parola özetini `tools/create_admin.py` ile oluşturabilirsin; parola `getpass` ile gizli alınır ve `admin_users_file` dosyasına düz metin olmadan yazılır:
+
+```powershell
+python tools/create_admin.py
+```
+
 `verification_mode = "ssid"` istemcinin SSID beyanına dayanır ve aynı isimli erişim noktasıyla taklit edilebilir; yalnızca güvenilen toplayıcılarla prototipte kullan. Gerçek dağıtımda `verification_mode = "ip"` ve kuruma ait `campus_ip_ranges` tercih edilmelidir.
 
 Kampüste ilk ölçüme başlamadan önce `docs/BEKLEYEN_GOREVLER.md` kontrol listesini tamamla ve hazırlık durumunu `python tools/preflight.py` komutuyla doğrula (`HAZIR` çıktısı alınmadan veri toplamaya başlama).

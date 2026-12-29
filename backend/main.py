@@ -3,22 +3,33 @@ NetNabız FastAPI Ana Sunucu Modülü.
 Ölçümleri alır, doğrular ve SQLite veritabanına kaydeder.
 """
 
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
+import json
 import math
 from ipaddress import ip_address, ip_network
 from pathlib import Path
 from secrets import compare_digest
 from typing import Literal, Optional
-from fastapi import FastAPI, Header, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-
+from backend import auth as auth_module
+from backend.auth import (
+    SESSION_COOKIE_NAME,
+    get_direct_client_ip,
+    login_rate_limiter,
+    require_admin_csrf,
+    require_admin_session,
+    session_store,
+    verify_admin_credentials,
+)
 from backend.config import load_config
 from backend.database import init_db
 from storage import get_store
@@ -484,4 +495,93 @@ app.add_api_route("/api/public/zones", public_zones, methods=["GET"], include_in
 app.add_api_route("/api/public/zones/{slug}", public_zone_detail, methods=["GET"], include_in_schema=True)
 app.add_api_route("/api/public/campus-map", public_campus_map, methods=["GET"], include_in_schema=True)
 app.add_api_route("/api/public/best-spot", public_best_spot, methods=["GET"], include_in_schema=True)
+
+
+MAX_ADMIN_LOGIN_BODY_BYTES = 2048
+
+
+class AdminLoginRequest(BaseModel):
+    """Yönetici giriş isteği modeli."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    username: str = Field(..., min_length=1, max_length=64)
+    password: str = Field(..., min_length=1, max_length=256)
+
+
+@app.post("/api/admin/login")
+async def admin_login(request: Request):
+    """Yönetici kimliğini doğrular ve oturum çerezi ile CSRF belirteci döner."""
+    raw_body = await request.body()
+    if len(raw_body) > MAX_ADMIN_LOGIN_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="İstek gövdesi çok büyük.")
+
+    try:
+        parsed_json = json.loads(raw_body.decode("utf-8"))
+        login_data = AdminLoginRequest.model_validate(parsed_json)
+    except (UnicodeDecodeError, json.JSONDecodeError, ValidationError) as error:
+        raise HTTPException(status_code=422, detail="Geçersiz giriş verisi.") from error
+
+    client_ip = get_direct_client_ip(request)
+    locked, retry_after = login_rate_limiter.check_locked(login_data.username, client_ip)
+    if locked:
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "Çok fazla başarısız giriş denemesi. Lütfen daha sonra tekrar deneyin."},
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    config = load_config()
+    if not verify_admin_credentials(login_data.username, login_data.password, config):
+        login_rate_limiter.record_failure(login_data.username, client_ip)
+        if auth_module.LOGIN_FAILURE_DELAY_SECONDS > 0:
+            await asyncio.sleep(auth_module.LOGIN_FAILURE_DELAY_SECONDS)
+        raise HTTPException(status_code=401, detail="Kullanıcı adı veya şifre hatalı.")
+
+    login_rate_limiter.reset(login_data.username, client_ip)
+    session_hours = float(config.get("session_hours", 8))
+    session_id, csrf_token = session_store.create_session(login_data.username, session_hours)
+    secure_cookie = bool(config.get("secure_cookies", False))
+
+    response = JSONResponse(
+        status_code=200,
+        content={"username": login_data.username, "csrf_token": csrf_token},
+    )
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=session_id,
+        httponly=True,
+        samesite="strict",
+        path="/",
+        secure=secure_cookie,
+    )
+    return response
+
+
+@app.post("/api/admin/logout")
+def admin_logout(session: dict = Depends(require_admin_csrf)):
+    """Yönetici oturumunu sunucudan siler ve çerezi temizler."""
+    session_store.delete_session(session["session_id"])
+    secure_cookie = bool(load_config().get("secure_cookies", False))
+    response = JSONResponse(status_code=200, content={"status": "ok"})
+    response.delete_cookie(
+        key=SESSION_COOKIE_NAME,
+        path="/",
+        httponly=True,
+        samesite="strict",
+        secure=secure_cookie,
+    )
+    return response
+
+
+@app.get("/api/admin/me")
+def admin_me(session: dict = Depends(require_admin_session)):
+    """Geçerli oturumun kullanıcı adını ve CSRF belirtecini döner."""
+    return {"username": session["username"], "csrf_token": session["csrf_token"]}
+
+
+@app.get("/api/admin/ping")
+def admin_ping(session: dict = Depends(require_admin_session)):
+    """Oturum zorunluluğunu doğrulayan basit yönetici ucu."""
+    return {"status": "ok", "username": session["username"]}
 

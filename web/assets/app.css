@@ -15,3 +15,31 @@ body {
 main {
   padding: 2rem;
 }
+
+.card {
+  width: min(100%, 360px);
+  background: #ffffff;
+  border: 1px solid #d8e1ec;
+  border-radius: 12px;
+}
+
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.hidden {
+  display: none;
+}
+
+.error-text {
+  color: #b91c1c;
+  min-height: 1.25rem;
+  margin: 0;
+}
+
+input,
+button {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+}
