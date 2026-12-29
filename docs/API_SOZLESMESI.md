@@ -184,3 +184,34 @@ Kayıt sayıları (toplam, simüle, gerçek, sunucu/elle doğrulama, doğrulanma
 ## `GET /api/admin/llm-report`
 
 `data/llm_reports` içindeki en son gerçek (`mocked: false`) kayıtlı raporu ve enjeksiyon test sonucunu döner; modeli çağırmaz. Kayıt yoksa `200` ve `{"var": false}` döner. `rapor_metni` güvenilmez düz metindir; arayüzde HTML kaçışı uygulanmadan veya `textContent` olmadan basılmamalıdır.
+
+## `POST /api/admin/login`
+
+Yönetici kullanıcı adı (`<=64`) ve şifreyi (`<=256`, gövde `<=2048` bayt) doğrular; başarılıysa `nn_oturum` (`HttpOnly`, `SameSite=Strict`, `Path=/`, `secure_cookies=true` ise `Secure`) çerezi ve `csrf_token` döner. Hatalı girişte genel mesajla `401`, 5 başarısız denemede 15 dakika kilitle `429` (`Retry-After`) döner.
+
+## `POST /api/admin/logout`
+
+Geçerli oturum ve `X-CSRF-Token` ile sunucudaki oturumu siler ve `nn_oturum` çerezini temizler.
+
+## `GET /api/admin/me`
+
+Geçerli oturum varsa `username` ve `csrf_token` döner; yoksa `401`.
+
+## `GET /api/admin/ping`
+
+Geçerli oturumu doğrulayan basit yönetici sağlık ucudur.
+
+---
+
+# Temel sistem, ölçüm ve web yolları
+
+- `GET /`: Öğrenci web arayüzü sayfasını (`web/index.html`) döner.
+- `GET /yonetim`: Yönetici web arayüzü sayfasını (`web/yonetim/index.html`, `Cache-Control: no-store`) döner.
+- `GET /yonetim/`: Yönetici web arayüzü sayfasının eğik çizgili yoludur.
+- `GET /docs`: `enable_docs = true` iken yerel OpenAPI bağlantı sayfasını, aksi halde `404` döner.
+- `GET /redoc`: `enable_docs = true` iken yerel şema sayfasını, aksi halde `404` döner.
+- `GET /openapi.json`: `enable_docs = true` iken OpenAPI JSON şemasını, aksi halde `404` döner.
+- `GET /health`: Sunucu sağlık kontrolü (`{"status": "ok"}`).
+- `GET /zones`: Yapılandırılmış kampüs bölgelerinin normalleştirilmiş listesini döner.
+- `POST /measurements`: Ölçüm kaydeder (`is_simulated=0` için `api_key`, `is_simulated=1` için `simulator_api_key` zorunlu).
+- `GET /measurements`: `X-API-Key` ile filtrelenmiş ölçüm kayıtlarını listeler.
