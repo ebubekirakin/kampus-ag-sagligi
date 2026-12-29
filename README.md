@@ -121,6 +121,10 @@ python tools/make_results.py --data simulated
 
 Paket `manifest.md`, `tez_rakamlari.md`, CSV/Markdown tabloları ve SVG grafiklerinden oluşur. Gerçek veri seçildiğinde analiz doğrulanmış kayıtlarla yapılır; uygun kayıt yoksa kısa bir bilgi raporu üretilir. Üretilen dosyalar `data/report_pack/` altında tutulur ve Git'e eklenmez. Tez için elle alınacak panel görüntülerinin kontrol listesi `docs/EKRAN_GORUNTULERI.md` dosyasındadır.
 
+## Web arayüzü
+
+Boş web iskeleti sunucu açıkken `http://127.0.0.1:8000/` (öğrenci) ve `http://127.0.0.1:8000/yonetim` (yönetici) adreslerinde açılır. CSS ve JavaScript dosyaları yerel `/assets/` yolundan sunulur; dış kaynak kullanılmaz. API belgeleri varsayılan olarak kapalıdır; yerel geliştirme için `enable_docs = true` ayarıyla açılabilir. Bu sayfalar şu an yalnızca yer tutucudur, ölçüm veya yönetim mantığı içermez. Güvenlik notları [GUVENLIK_WEB.md](docs/GUVENLIK_WEB.md) dosyasındadır.
+
 ## Paneli (Dashboard) çalıştırma
 
 Streamlit panelini başlatmak için:

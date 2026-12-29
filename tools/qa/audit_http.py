@@ -61,6 +61,24 @@ def archive_repository(destination: Path) -> None:
         target = destination / relative_path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
+    # Yeni web iskeleti gibi henüz izlenmeyen, ignore edilmeyen proje dosyalarını da kopyala.
+    untracked = subprocess.run(
+        ["git", "ls-files", "--others", "--exclude-standard"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    ).stdout.splitlines()
+    for relative_path in untracked:
+        if relative_path.casefold().endswith(".docx"):
+            continue
+        source = ROOT / relative_path
+        if not source.is_file():
+            continue
+        target = destination / relative_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
 
 
 def unused_port() -> int:
@@ -178,7 +196,24 @@ def run_http_audit(root: Path, dev_mode: bool, scratch: Path) -> None:
     try:
         url = server.url
         auth = {"X-API-Key": API_KEY}
-        result("GET /health", "200", str(httpx.get(f"{url}/health", timeout=3).status_code))
+        health_response = httpx.get(f"{url}/health", timeout=3)
+        result("GET /health", "200", str(health_response.status_code))
+        expected_headers = {
+            "X-Content-Type-Options": "nosniff",
+            "X-Frame-Options": "DENY",
+            "Referrer-Policy": "no-referrer",
+            "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'",
+        }
+        result("Güvenlik başlıkları", "dört başlık doğru", str(all(health_response.headers.get(k) == v for k, v in expected_headers.items())), all(health_response.headers.get(k) == v for k, v in expected_headers.items()))
+        student = httpx.get(f"{url}/", timeout=3)
+        admin = httpx.get(f"{url}/yonetim", timeout=3)
+        admin_slash = httpx.get(f"{url}/yonetim/", timeout=3)
+        css = httpx.get(f"{url}/assets/app.css", timeout=3)
+        result("Web öğrenci/yönetici ve asset yolları", "200; yönetici no-store", f"{student.status_code}/{admin.status_code}/{admin_slash.status_code}/{css.status_code}; no-store={'no-store' in admin.headers.get('Cache-Control', '')}", student.status_code == 200 and admin.status_code == 200 and admin_slash.status_code == 200 and css.status_code == 200 and "no-store" in admin.headers.get("Cache-Control", ""))
+        missing_asset = httpx.get(f"{url}/assets/missing-file.txt", timeout=3)
+        traversal = httpx.get(f"{url}/assets/%2e%2e/%2e%2e/config.real.example.toml", timeout=3)
+        result("Olmayan asset ve yol aşma", "404/404", f"{missing_asset.status_code}/{traversal.status_code}", missing_asset.status_code == 404 and traversal.status_code == 404)
+        result("Varsayılan API belgeleri", "404/404/404", "/".join(str(httpx.get(f"{url}{path}", timeout=3).status_code) for path in ("/docs", "/redoc", "/openapi.json")), all(httpx.get(f"{url}{path}", timeout=3).status_code == 404 for path in ("/docs", "/redoc", "/openapi.json")))
         zones_response = httpx.get(f"{url}/zones", timeout=3)
         result("GET /zones (test config)", "200 ve dolu liste", f"{zones_response.status_code} ve {bool(zones_response.json())}", zones_response.status_code == 200 and bool(zones_response.json()))
 

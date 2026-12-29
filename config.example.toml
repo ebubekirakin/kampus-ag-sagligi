@@ -19,6 +19,17 @@ zones = [
   "Öğrenci İşleri Giriş Kat",
 ]
 
+# Açık web sayfasında gösterilecek veri türü: "simulated" veya "real".
+public_data = "simulated"
+# Yerel OpenAPI belgelerini açar; normal kullanımda kapalı tutun.
+enable_docs = false
+# Oturumların geçerlilik süresi (F1c'de kullanılacak).
+session_hours = 8
+# Yalnızca HTTPS arkasında true yapılır.
+secure_cookies = false
+# Yönetici hesabı dosyası repoya eklenmemelidir.
+admin_users_file = "data/admin_users.json"
+
 [storage]
 backend = "sqlite"
 busy_timeout_ms = 5000

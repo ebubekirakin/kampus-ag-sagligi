@@ -9,11 +9,13 @@ import hashlib
 import hmac
 import math
 from ipaddress import ip_address, ip_network
+from pathlib import Path
 from secrets import compare_digest
 from typing import Literal, Optional
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
@@ -22,11 +24,27 @@ from backend.database import init_db
 from storage import get_store
 from project_utils import normalize_zone_name, parse_building_floor
 
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+SECURITY_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+    "connect-src 'self'; frame-ancestors 'none'"
+)
+
+
+def validate_public_data(config: dict) -> str:
+    """Web arayüzünün herkese açık veri kaynağını doğrular."""
+    public_data = config.get("public_data", "simulated")
+    if public_data not in ("simulated", "real"):
+        raise RuntimeError('public_data geçersiz; "simulated" veya "real" olmalı.')
+    return public_data
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Sunucu açılırken veritabanını hazırlar."""
-    validate_verification_mode(load_config())
+    config = load_config()
+    validate_verification_mode(config)
+    validate_public_data(config)
     init_db()
     yield
 
@@ -34,8 +52,81 @@ app = FastAPI(
     title="NetNabız API",
     description="Kampüs Wi-Fi Sağlığı Ölçüm ve İzleme API",
     version="1.0.0",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
     lifespan=lifespan,
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Tüm yanıtlara temel güvenlik başlıkları ekler ve hataları sadeleştirir."""
+    try:
+        response = await call_next(request)
+    except Exception:
+        response = JSONResponse(
+            status_code=500,
+            content={"detail": "Sunucu iç hatası oluştu."},
+        )
+
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    path = request.url.path
+    docs_enabled = bool(load_config().get("enable_docs", False))
+    if not (docs_enabled and path in ("/docs", "/redoc", "/openapi.json")):
+        response.headers["Content-Security-Policy"] = SECURITY_CSP
+    if path == "/yonetim" or path.startswith("/yonetim/") or path == "/api/admin" or path.startswith("/api/admin/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.get("/", include_in_schema=False)
+def student_page():
+    """Öğrenci web iskeletini döner."""
+    return FileResponse(WEB_DIR / "index.html", media_type="text/html; charset=utf-8")
+
+
+@app.get("/yonetim", include_in_schema=False)
+@app.get("/yonetim/", include_in_schema=False)
+def admin_page():
+    """Yönetici web iskeletini döner."""
+    return FileResponse(WEB_DIR / "yonetim" / "index.html", media_type="text/html; charset=utf-8")
+
+
+def _require_local_docs() -> None:
+    if not load_config().get("enable_docs", False):
+        raise HTTPException(status_code=404, detail="Bulunamadı.")
+
+
+@app.get("/docs", include_in_schema=False)
+def local_docs_page():
+    """CDN kullanmadan yerel OpenAPI belgesine bağlantı verir."""
+    _require_local_docs()
+    return HTMLResponse(
+        '<!doctype html><html lang="tr"><meta charset="utf-8">'
+        '<title>NetNabız API belgeleri</title><p>Yerel API şeması: '
+        '<a href="/openapi.json">/openapi.json</a></p></html>'
+    )
+
+
+@app.get("/redoc", include_in_schema=False)
+def local_redoc_page():
+    """Harici kaynak yüklemeden yerel şema adresini gösterir."""
+    _require_local_docs()
+    return HTMLResponse(
+        '<!doctype html><html lang="tr"><meta charset="utf-8">'
+        '<title>NetNabız API şeması</title><p>Yerel API şeması: '
+        '<a href="/openapi.json">/openapi.json</a></p></html>'
+    )
+
+
+@app.get("/openapi.json", include_in_schema=False)
+def local_openapi():
+    """OpenAPI JSON şemasını yalnızca yerel belgeler açıldığında döner."""
+    _require_local_docs()
+    return JSONResponse(app.openapi())
 
 
 def _json_safe(value):
@@ -369,4 +460,11 @@ def list_measurements(
         limit=limit,
         offset=offset,
     )
+
+
+app.mount(
+    "/assets",
+    StaticFiles(directory=WEB_DIR / "assets", check_dir=True),
+    name="web-assets",
+)
 
