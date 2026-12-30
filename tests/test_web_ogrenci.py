@@ -1,0 +1,42 @@
+"""Öğrenci web iskeleti (F2b) yapı, gizlilik metni ve rota testleri."""
+
+import re
+import shutil
+import subprocess
+
+import pytest
+
+from backend.config import BASE_DIR
+from backend.main import student_page
+
+
+def test_student_index_html_structure_and_landmarks():
+    html_text = (BASE_DIR / "web" / "index.html").read_text(encoding="utf-8")
+    assert '<html lang="tr">' in html_text
+    assert 'name="viewport"' in html_text
+    assert 'class="skip-link"' in html_text
+    assert "<header" in html_text
+    assert '<main id="icerik" tabindex="-1"' in html_text
+    assert '<nav class="alt-nav" aria-label="Ana menü">' in html_text
+    assert len(re.findall(r"<h1\b", html_text)) == 1
+    assert 'href="#/kesfet"' in html_text
+    assert 'href="#/harita"' in html_text
+    assert 'href="#/gizlilik"' in html_text
+
+
+def test_student_privacy_text_and_placeholder():
+    js_text = (BASE_DIR / "web" / "assets" / "ogrenci.js").read_text(encoding="utf-8")
+    for phrase in ("Adın", "telefon numaran", "konumun", "ham IP", "[Bilgi İşlem iletişim bilgisi]"):
+        assert phrase in js_text
+
+
+def test_student_routes_and_assets_exist():
+    resp = student_page()
+    assert resp.path.name == "index.html"
+    assert (BASE_DIR / "web" / "assets" / "ogrenci.js").is_file()
+    assert (BASE_DIR / "web" / "assets" / "app.css").is_file()
+
+    node = shutil.which("node")
+    if node:
+        proc = subprocess.run([node, "--check", str(BASE_DIR / "web" / "assets" / "ogrenci.js")], capture_output=True, text=True)
+        assert proc.returncode == 0, proc.stderr

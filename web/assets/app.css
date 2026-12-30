@@ -346,6 +346,73 @@ textarea {
   display: block;
 }
 
+.ogrenci-ust {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.alt-nav {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0.5rem 1.25rem 1.25rem;
+  display: flex;
+  gap: 0.5rem;
+}
+
+.alt-nav a {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--nn-border);
+  background: var(--nn-surface);
+  color: var(--nn-text);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.alt-nav a[aria-current="page"] {
+  background: var(--nn-primary);
+  color: #ffffff;
+  border-color: var(--nn-primary);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+@media (max-width: 640px) {
+  body {
+    padding-bottom: 4.5rem;
+  }
+  .alt-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--nn-surface);
+    border-top: 1px solid var(--nn-border);
+    padding: 0.5rem;
+    justify-content: space-around;
+    z-index: 900;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

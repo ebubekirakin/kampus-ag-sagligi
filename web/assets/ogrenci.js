@@ -1,1 +1,209 @@
-// Öğrenci arayüzü için boş başlangıç dosyası.
+(function () {
+  "use strict";
+
+  var SLUG_RE = /^[a-z0-9-]+$/;
+  var aktifDenetleyici = null;
+
+  function _temizle(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function _fetchJson(url, signal) {
+    return fetch(url, { credentials: "same-origin", signal: signal })
+      .catch(function (err) {
+        if (err && err.name === "AbortError") throw err;
+        var netErr = new Error("Bağlantı kurulamadı.");
+        netErr.status = 0;
+        throw netErr;
+      })
+      .then(function (resp) {
+        return resp
+          .json()
+          .catch(function () {
+            return {};
+          })
+          .then(function (data) {
+            if (!resp.ok) {
+              var e = new Error(resp.status === 429 ? "Çok sık istek, biraz sonra dene." : "Veriler şu anda yüklenemiyor.");
+              e.status = resp.status;
+              throw e;
+            }
+            return data;
+          });
+      });
+  }
+
+  function _guncelleRozet(veriTuru) {
+    var rozet = document.getElementById("veri-rozet");
+    var aciklama = document.getElementById("veri-aciklama");
+    if (!rozet || !aciklama) return;
+    if (veriTuru === "simulated") {
+      rozet.className = "rozet orta";
+      rozet.textContent = "SİMÜLE VERİ";
+      aciklama.textContent = "Bu ekran örnek amaçlı simüle kampüs verisiyle çalışır.";
+    } else if (veriTuru === "real") {
+      rozet.className = "rozet iyi";
+      rozet.textContent = "Gerçek ölçümler";
+      aciklama.textContent = "";
+    } else {
+      rozet.className = "rozet veri-yok";
+      rozet.textContent = "Veri yok";
+      aciklama.textContent = "";
+    }
+  }
+
+  function _navGuncelle(aktifRota) {
+    var links = document.querySelectorAll("nav.alt-nav a[data-rota]");
+    for (var i = 0; i < links.length; i += 1) {
+      var a = links[i];
+      if (a.getAttribute("data-rota") === aktifRota) {
+        a.setAttribute("aria-current", "page");
+      } else {
+        a.removeAttribute("aria-current");
+      }
+    }
+  }
+
+  function _rotaCoz(hash) {
+    var temiz = (hash || "").replace(/^#/, "");
+    if (!temiz || temiz === "/" || temiz === "/kesfet") {
+      return { ad: "kesfet", baslik: "Keşfet", nav: "kesfet" };
+    }
+    if (temiz === "/harita") {
+      return { ad: "harita", baslik: "Kampüs Haritası", nav: "harita" };
+    }
+    if (temiz === "/gizlilik") {
+      return { ad: "gizlilik", baslik: "Gizlilik", nav: "gizlilik" };
+    }
+    if (temiz.indexOf("/bolge/") === 0) {
+      var slug = temiz.slice(7);
+      if (SLUG_RE.test(slug)) {
+        return { ad: "bolge", slug: slug, baslik: "Bölge Detayı", nav: "harita" };
+      }
+    }
+    return { ad: "bulunamadi", baslik: "Sayfa bulunamadı", nav: "" };
+  }
+
+  function _gizlilikIcerigi() {
+    return NN.el("div", { className: "yigin" },
+      NN.el("section", { className: "kart yigin" },
+        NN.el("h2", { textContent: "Neler toplanır?" }),
+        NN.el("p", { textContent: "Gecikme (ms), paket kaybı, indirme/yükleme hızı, sinyal gücü (dBm) ve seçilen kampüs bölgesi toplanır." })
+      ),
+      NN.el("section", { className: "kart yigin" },
+        NN.el("h2", { textContent: "Neler toplanmaz?" }),
+        NN.el("p", { textContent: "Adın, telefon numaran, konumun ve ham IP adresin toplanmaz. Cihaz kimliği sunucuda geri döndürülemez biçimde gizlenir." })
+      ),
+      NN.el("section", { className: "kart yigin" },
+        NN.el("h2", { textContent: "Veri işleme ve gizlilik ilkeleri" }),
+        NN.el("p", { textContent: "Küçük veya az ölçümlü bölgelerde sayısal değer gösterilmez. Veriler kampüs dışına çıkmaz; yapay zekâ yalnızca anonim özeti görür." }),
+        NN.el("p", { className: "ikincil-not", textContent: "İletişim: [Bilgi İşlem iletişim bilgisi]" })
+      )
+    );
+  }
+
+  function _hataKutusuGoster(govde, err) {
+    _temizle(govde);
+    var mesaj = err && err.status === 429
+      ? "Çok sık istek, biraz sonra dene."
+      : "Veriler şu anda yüklenemiyor.";
+    govde.appendChild(NN.hata(mesaj, function () { render(); }));
+  }
+
+  function render() {
+    if (aktifDenetleyici) {
+      aktifDenetleyici.abort();
+    }
+    aktifDenetleyici = new AbortController();
+    var signal = aktifDenetleyici.signal;
+
+    var rota = _rotaCoz(window.location.hash);
+    var baslikEl = document.getElementById("sayfa-baslik");
+    var govde = document.getElementById("sayfa-govde");
+    var duyuru = document.getElementById("duyuru");
+    var mainEl = document.getElementById("icerik");
+
+    if (baslikEl) baslikEl.textContent = rota.baslik;
+    document.title = "NetNabız — " + rota.baslik;
+    _navGuncelle(rota.nav);
+    if (duyuru) duyuru.textContent = rota.baslik + " sayfası açıldı.";
+    if (mainEl) mainEl.focus();
+
+    if (!govde) return;
+    _temizle(govde);
+
+    if (rota.ad === "bulunamadi") {
+      govde.appendChild(NN.bos("Sayfa bulunamadı."));
+      return;
+    }
+
+    if (rota.ad === "gizlilik") {
+      govde.appendChild(_gizlilikIcerigi());
+      return;
+    }
+
+    if (rota.ad === "harita") {
+      govde.appendChild(NN.bos("Kampüs haritası hazırlanıyor."));
+      return;
+    }
+
+    govde.appendChild(NN.yukleniyor("Yükleniyor..."));
+
+    if (rota.ad === "bolge") {
+      _fetchJson("/api/public/zones/" + encodeURIComponent(rota.slug), signal)
+        .then(function (data) {
+          _temizle(govde);
+          var ad = data && data.ad ? data.ad : rota.slug;
+          if (baslikEl) baslikEl.textContent = ad;
+          document.title = "NetNabız — " + ad;
+          _guncelleRozet(data && data.veri_turu);
+          govde.appendChild(NN.bos(ad + " bölge ekranı hazırlanıyor."));
+        })
+        .catch(function (err) {
+          if (err && err.name === "AbortError") return;
+          if (err && err.status === 404) {
+            _temizle(govde);
+            govde.appendChild(NN.bos("Bölge bulunamadı."));
+            return;
+          }
+          _hataKutusuGoster(govde, err);
+        });
+      return;
+    }
+
+    _fetchJson("/api/public/summary", signal)
+      .then(function (data) {
+        _temizle(govde);
+        _guncelleRozet(data && data.veri_turu);
+        var skor = data ? data.kampus_skoru : null;
+        var enIyi = data && data.en_iyi_bolge ? data.en_iyi_bolge : "Veri yok";
+        var cumleler = Array.isArray(data && data.one_cikanlar) ? data.one_cikanlar : [];
+
+        var liste = NN.el("ul", { className: "yigin" });
+        for (var i = 0; i < cumleler.length; i += 1) {
+          liste.appendChild(NN.el("li", { textContent: String(cumleler[i]) }));
+        }
+        if (!cumleler.length) {
+          liste.appendChild(NN.el("li", { textContent: "Henüz öne çıkan özet bulunmuyor." }));
+        }
+
+        govde.appendChild(
+          NN.el("section", { className: "kart yigin" },
+            NN.el("h2", { textContent: "Kampüs Özeti" }),
+            NN.grafik.halka(skor, skor === null || skor === undefined ? "veri-yok" : (skor >= 75 ? "iyi" : (skor >= 50 ? "orta" : "zayif"))),
+            NN.el("p", { textContent: "En iyi bölge: " + enIyi }),
+            liste
+          )
+        );
+      })
+      .catch(function (err) {
+        if (err && err.name === "AbortError") return;
+        _hataKutusuGoster(govde, err);
+      });
+  }
+
+  window.addEventListener("hashchange", render);
+  document.addEventListener("DOMContentLoaded", render);
+})();

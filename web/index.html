@@ -3,13 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NetNabız</title>
+  <title>NetNabız — Keşfet</title>
   <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/ortak.js" defer></script>
+  <script src="/assets/grafik.js" defer></script>
   <script src="/assets/ogrenci.js" defer></script>
 </head>
 <body>
-  <main>
-    <h1>NetNabız (yer tutucu)</h1>
+  <a class="skip-link" href="#icerik">İçeriğe atla</a>
+  <header class="ogrenci-ust">
+    <div class="satir-sar">
+      <strong>NetNabız</strong>
+      <span id="veri-rozet" class="rozet veri-yok">Yükleniyor</span>
+      <span id="veri-aciklama" class="ikincil-not"></span>
+    </div>
+  </header>
+  <div id="duyuru" class="sr-only" aria-live="polite"></div>
+  <main id="icerik" tabindex="-1" class="yigin">
+    <h1 id="sayfa-baslik">Keşfet</h1>
+    <div id="sayfa-govde" class="yigin"></div>
   </main>
+  <nav class="alt-nav" aria-label="Ana menü">
+    <a href="#/kesfet" data-rota="kesfet">Keşfet</a>
+    <a href="#/harita" data-rota="harita">Harita</a>
+    <a href="#/gizlilik" data-rota="gizlilik">Gizlilik</a>
+  </nav>
 </body>
 </html>
