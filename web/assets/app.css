@@ -260,6 +260,13 @@ textarea {
 
 .kesfet-ilerleme { width: 100%; min-height: 0.75rem; accent-color: var(--nn-primary); }
 
+.tema-yonetim .admin-top { display: flex; align-items: center; gap: 1rem; padding: 1rem; }
+.tema-yonetim .admin-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; }
+.tema-yonetim .admin-nav { display: grid; align-content: start; gap: .5rem; }
+.tema-yonetim .admin-nav a { padding: .75rem; border-radius: var(--nn-radius); color: var(--nn-text); }
+.tema-yonetim .admin-nav a[aria-current="page"] { background: var(--nn-primary); color: white; }
+@media (max-width: 700px) { .tema-yonetim .admin-layout { grid-template-columns: 1fr; } .tema-yonetim .admin-nav { display: flex; overflow-x: auto; white-space: nowrap; } }
+
 input,
 select,
 textarea {

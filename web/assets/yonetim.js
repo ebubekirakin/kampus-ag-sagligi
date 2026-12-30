@@ -1,81 +1,36 @@
 (() => {
-  // CSRF belirteci yalnızca sayfa belleğinde tutulur; kalıcı depolamaya yazılmaz.
+  "use strict";
   let csrfToken = "";
-
+  const loginPanel = document.getElementById("login-panel");
   const loginForm = document.getElementById("login-form");
-  const usernameInput = document.getElementById("username");
-  const passwordInput = document.getElementById("password");
-  const loginError = document.getElementById("login-error");
-  const sessionBox = document.getElementById("admin-session");
-  const sessionUser = document.getElementById("session-user");
-  const logoutBtn = document.getElementById("logout-btn");
-
-  function showLoggedOut(message) {
-    csrfToken = "";
-    sessionUser.textContent = "";
-    loginError.textContent = message || "";
-    sessionBox.classList.add("hidden");
-    loginForm.classList.remove("hidden");
+  const username = document.getElementById("username");
+  const password = document.getElementById("password");
+  const error = document.getElementById("login-error");
+  const adminPanel = document.getElementById("admin-panel");
+  const view = document.getElementById("admin-view");
+  const nav = document.getElementById("admin-nav");
+  const routes = [["genel", "Genel bakış"], ["sorunlar", "Sorunlar"], ["trendler", "Trendler"], ["kalite", "Veri kalitesi"], ["yzrapor", "Yapay zekâ raporu"]];
+  function loggedOut(message) { csrfToken = ""; adminPanel.classList.add("hidden"); loginPanel.classList.remove("hidden"); error.textContent = message || ""; }
+  function showRoute() {
+    const route = (location.hash || "#/genel").slice(2) || "genel";
+    nav.replaceChildren();
+    routes.forEach(([key, label]) => { const link = NN.el("a", { href: "#/" + key, textContent: label }); if (key === route) link.setAttribute("aria-current", "page"); nav.appendChild(link); });
+    view.replaceChildren();
+    if (route === "genel") { NN.yonetimGenel.render(view); return; }
+    view.appendChild(NN.bos("Bu sayfa hazırlanıyor."));
   }
-
-  function showLoggedIn(username, token) {
-    csrfToken = token || "";
-    loginError.textContent = "";
-    sessionUser.textContent = "Giriş yapıldı: " + username;
-    loginForm.classList.add("hidden");
-    sessionBox.classList.remove("hidden");
+  function loggedIn(data) {
+    csrfToken = data.csrf_token || ""; loginPanel.classList.add("hidden"); adminPanel.classList.remove("hidden");
+    document.getElementById("session-user").textContent = data.username || "";
+    document.getElementById("data-badge").textContent = data.veri_turu || "Veri türü";
+    showRoute();
   }
-
-  async function checkSession() {
-    try {
-      const resp = await fetch("/api/admin/me", { credentials: "same-origin" });
-      if (!resp.ok) {
-        showLoggedOut("");
-        return;
-      }
-      const data = await resp.json();
-      showLoggedIn(data.username, data.csrf_token);
-    } catch (_err) {
-      showLoggedOut("");
-    }
-  }
-
   loginForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    loginError.textContent = "";
-    try {
-      const resp = await fetch("/api/admin/login", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: usernameInput.value.trim(),
-          password: passwordInput.value,
-        }),
-      });
-      passwordInput.value = "";
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        showLoggedOut(data.detail || "Giriş başarısız.");
-        return;
-      }
-      showLoggedIn(data.username, data.csrf_token);
-    } catch (_err) {
-      showLoggedOut("Sunucuya ulaşılamadı.");
-    }
+    event.preventDefault(); error.textContent = "Giriş yapılıyor…";
+    try { const response = await fetch("/api/admin/login", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: username.value.trim(), password: password.value }) }); password.value = ""; const data = await response.json().catch(() => ({})); if (!response.ok) { error.textContent = response.status === 429 ? "Çok fazla deneme, biraz bekle" : "Giriş başarısız."; return; } loggedIn(data); }
+    catch (_error) { error.textContent = "Sunucuya ulaşılamadı."; }
   });
-
-  logoutBtn.addEventListener("click", async () => {
-    try {
-      await fetch("/api/admin/logout", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: { "X-CSRF-Token": csrfToken },
-      });
-    } finally {
-      showLoggedOut("");
-    }
-  });
-
-  document.addEventListener("DOMContentLoaded", checkSession);
+  document.getElementById("logout-btn").addEventListener("click", async () => { try { await fetch("/api/admin/logout", { method: "POST", credentials: "same-origin", headers: { "X-CSRF-Token": csrfToken } }); } finally { loggedOut(""); } });
+  window.addEventListener("hashchange", () => { if (!adminPanel.classList.contains("hidden")) showRoute(); });
+  document.addEventListener("DOMContentLoaded", async () => { try { const response = await fetch("/api/admin/me", { credentials: "same-origin" }); if (response.ok) loggedIn(await response.json()); else loggedOut(""); } catch (_error) { loggedOut(""); } });
 })();

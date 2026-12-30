@@ -3,24 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>NetNabız yönetici</title>
+  <title>NetNabız — Yönetici</title>
   <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/ortak.js" defer></script>
+  <script src="/assets/grafik.js" defer></script>
+  <script src="/assets/yonetim-genel.js" defer></script>
   <script src="/assets/yonetim.js" defer></script>
 </head>
-<body>
-  <main class="card">
-    <h1>NetNabız Yönetici</h1>
-    <form id="login-form" class="stack" autocomplete="off">
-      <label for="username">Kullanıcı adı</label>
-      <input id="username" name="username" type="text" maxlength="64" required autocomplete="username">
-      <label for="password">Şifre</label>
-      <input id="password" name="password" type="password" maxlength="256" required autocomplete="current-password">
-      <button type="submit">Giriş yap</button>
-      <p id="login-error" class="error-text" role="alert"></p>
-    </form>
-    <section id="admin-session" class="stack hidden">
-      <p id="session-user"></p>
-      <button id="logout-btn" type="button">Çıkış yap</button>
+<body class="tema-yonetim">
+  <main class="admin-shell">
+    <section id="login-panel" class="card stack">
+      <h1>NetNabız Yönetici</h1>
+      <form id="login-form" class="stack" autocomplete="off">
+        <label for="username">Kullanıcı adı</label><input id="username" type="text" maxlength="64" required autocomplete="username">
+        <label for="password">Şifre</label><input id="password" type="password" maxlength="256" required autocomplete="current-password">
+        <button class="dugme" type="submit">Giriş yap</button><p id="login-error" role="alert"></p>
+      </form>
+    </section>
+    <section id="admin-panel" class="hidden">
+      <header class="admin-top"><span id="data-badge" class="rozet veri-yok">Veri türü</span><span id="session-user"></span><button id="logout-btn" class="dugme-ikincil" type="button">Çıkış yap</button></header>
+      <div class="admin-layout">
+        <nav id="admin-nav" class="admin-nav" aria-label="Yönetici menüsü"></nav>
+        <main id="admin-view" class="yigin" tabindex="-1"></main>
+      </div>
     </section>
   </main>
 </body>
