@@ -17,6 +17,7 @@
     routes.forEach(([key, label]) => { const link = NN.el("a", { href: "#/" + key, textContent: label }); if (key === route) link.setAttribute("aria-current", "page"); nav.appendChild(link); });
     view.replaceChildren();
     if (route === "genel") { NN.yonetimGenel.render(view); return; }
+    if (route === "sorunlar") { NN.yonetimSorunlar.render(view, () => csrfToken, loggedOut); return; }
     view.appendChild(NN.bos("Bu sayfa hazırlanıyor."));
   }
   function loggedIn(data) {
