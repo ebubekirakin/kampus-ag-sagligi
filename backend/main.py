@@ -142,6 +142,13 @@ def local_openapi():
     return JSONResponse(app.openapi())
 
 
+@app.get("/stil", include_in_schema=False)
+def style_gallery_page():
+    """Bileşen galerisini yalnızca enable_docs=true iken sunar."""
+    _require_local_docs()
+    return FileResponse(WEB_DIR / "stil.html", media_type="text/html; charset=utf-8")
+
+
 def _json_safe(value):
     """Doğrulama hatası ayrıntılarındaki JSON dışı sayıları güvenli metne çevirir."""
     if isinstance(value, float) and not math.isfinite(value):

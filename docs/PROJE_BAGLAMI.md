@@ -36,4 +36,4 @@
 
 ## Tasarım kuralı
 Panele yeni sayfa/sekme eklerken `docs/TASARIM_REHBERI.md`'ye ve
-`dashboard/theme.py` bileşenlerine uy; kendi CSS'ini yazma.
+`dashboard/theme.py` bileşenlerine uy; kendi CSS'ini yazma. Web arayüzü (`web/`) için ise `docs/TASARIM_REHBERI_WEB.md` ve `web/assets/app.css` kuralları geçerlidir.

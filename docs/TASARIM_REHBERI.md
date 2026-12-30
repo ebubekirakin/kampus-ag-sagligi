@@ -1,5 +1,7 @@
 # NetNabız Tasarım Rehberi
 
+> **Not:** Bu belge eski Streamlit paneli (`dashboard/`) içindir. Yeni web arayüzü için `docs/TASARIM_REHBERI_WEB.md` geçerlidir.
+
 ## Görsel dil ve palet
 
 Panel koyu lacivertten laciverte uzanan bir arka plan, koyu mavi yüzeyler,

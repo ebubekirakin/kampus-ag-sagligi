@@ -1,26 +1,135 @@
 :root {
   color-scheme: light;
-  font-family: system-ui, "Segoe UI", Roboto, sans-serif;
-  color: #182235;
-  background: #f4f7fb;
+  --nn-font: system-ui, "Segoe UI", Roboto, sans-serif;
+  --nn-bg: #f4f7fb;
+  --nn-surface: #ffffff;
+  --nn-text: #0f172a;
+  --nn-text-muted: #475569;
+  --nn-border: #94a3b8;
+  --nn-border-soft: #e2e8f0;
+  --nn-primary: #0f766e;
+  --nn-primary-dark: #115e59;
+  --nn-accent: #7c3aed;
+  --nn-danger: #b91c1c;
+  --nn-sidebar-bg: #0f172a;
+  --nn-sidebar-active: #312e81;
+  --nn-radius: 16px;
+  --nn-space: 1rem;
+  --nn-gap: 1rem;
+  --nn-good-bg: #dcfce7;
+  --nn-good-fg: #166534;
+  --nn-warn-bg: #fef3c7;
+  --nn-warn-fg: #92400e;
+  --nn-bad-bg: #fee2e2;
+  --nn-bad-fg: #991b1b;
+  --nn-none-bg: #e2e8f0;
+  --nn-none-fg: #334155;
+}
+
+body.tema-yonetim {
+  --nn-bg: #f1f5f9;
+  --nn-primary: #4338ca;
+  --nn-primary-dark: #312e81;
+  --nn-accent: #4338ca;
+  --nn-radius: 10px;
+  --nn-space: 0.75rem;
+  --nn-gap: 0.75rem;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  display: grid;
-  place-items: center;
+  font-family: var(--nn-font);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--nn-text);
+  background: var(--nn-bg);
 }
 
 main {
-  padding: 2rem;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.25rem;
+}
+
+h1, h2, h3 {
+  margin: 0 0 0.5rem;
+  line-height: 1.25;
+}
+
+p {
+  margin: 0 0 0.75rem;
+}
+
+.ikincil-not {
+  font-size: 12px;
+  color: var(--nn-text-muted);
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--nn-primary-dark);
+  color: #ffffff;
+  padding: 0.75rem 1rem;
+  min-height: 44px;
+  z-index: 1000;
+  text-decoration: none;
+  border-radius: 6px;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+}
+
+:focus-visible {
+  outline: 3px solid var(--nn-primary);
+  outline-offset: 2px;
+}
+
+.izgara {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--nn-gap);
+}
+
+.yigin {
+  display: grid;
+  gap: var(--nn-gap);
+}
+
+.satir-sar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kart {
+  background: var(--nn-surface);
+  border: 1px solid var(--nn-border);
+  border-radius: var(--nn-radius);
+  padding: var(--nn-space);
 }
 
 .card {
   width: min(100%, 360px);
-  background: #ffffff;
-  border: 1px solid #d8e1ec;
-  border-radius: 12px;
+  background: var(--nn-surface);
+  border: 1px solid var(--nn-border);
+  border-radius: var(--nn-radius);
+  padding: var(--nn-space);
 }
 
 .stack {
@@ -33,13 +142,216 @@ main {
 }
 
 .error-text {
-  color: #b91c1c;
+  color: var(--nn-danger);
   min-height: 1.25rem;
   margin: 0;
 }
 
+.rozet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+
+.rozet.iyi {
+  background: var(--nn-good-bg);
+  color: var(--nn-good-fg);
+}
+
+.rozet.orta {
+  background: var(--nn-warn-bg);
+  color: var(--nn-warn-fg);
+}
+
+.rozet.zayif {
+  background: var(--nn-bad-bg);
+  color: var(--nn-bad-fg);
+}
+
+.rozet.veri-yok {
+  background: var(--nn-none-bg);
+  color: var(--nn-none-fg);
+}
+
+.dugme,
+.dugme-ikincil,
+.dugme-tehlike,
+.chip,
 input,
-button {
+select,
+textarea {
   font: inherit;
+  min-height: 44px;
+  border-radius: calc(var(--nn-radius) * 0.6);
+}
+
+.dugme,
+.dugme-ikincil,
+.dugme-tehlike,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  font-weight: 600;
+  border: 1px solid transparent;
+  text-decoration: none;
+}
+
+.dugme {
+  background: var(--nn-primary);
+  color: #ffffff;
+}
+
+.dugme:hover {
+  background: var(--nn-primary-dark);
+}
+
+.dugme-ikincil {
+  background: var(--nn-surface);
+  color: var(--nn-text);
+  border-color: var(--nn-border);
+}
+
+.dugme-tehlike {
+  background: var(--nn-danger);
+  color: #ffffff;
+}
+
+.chip {
+  background: var(--nn-surface);
+  color: var(--nn-text);
+  border-color: var(--nn-border);
+  border-radius: 999px;
+}
+
+.chip[aria-pressed="true"],
+.chip.aktif {
+  background: var(--nn-primary);
+  color: #ffffff;
+  border-color: var(--nn-primary);
+}
+
+input,
+select,
+textarea {
+  width: 100%;
   padding: 0.5rem 0.75rem;
+  border: 1px solid var(--nn-border);
+  background: var(--nn-surface);
+  color: var(--nn-text);
+}
+
+.ilerleme {
+  width: 100%;
+  height: 10px;
+  background: var(--nn-none-bg);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ilerleme-dolgu {
+  height: 100%;
+  background: var(--nn-primary);
+}
+
+.tablo {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--nn-surface);
+}
+
+.tablo th,
+.tablo td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--nn-border-soft);
+  text-align: left;
+}
+
+.tablo th {
+  font-weight: 700;
+  color: var(--nn-text);
+}
+
+.isi {
+  display: inline-block;
+  min-width: 44px;
+  padding: 0.25rem 0.4rem;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.isi.iyi { background: var(--nn-good-bg); color: var(--nn-good-fg); }
+.isi.orta { background: var(--nn-warn-bg); color: var(--nn-warn-fg); }
+.isi.zayif { background: var(--nn-bad-bg); color: var(--nn-bad-fg); }
+.isi.veri-yok { background: var(--nn-none-bg); color: var(--nn-none-fg); }
+
+.bos-durum,
+.hata-kutusu,
+.yukleniyor {
+  padding: var(--nn-space);
+  border-radius: var(--nn-radius);
+  border: 1px solid var(--nn-border);
+  background: var(--nn-surface);
+}
+
+.hata-kutusu {
+  border-color: var(--nn-danger);
+  background: var(--nn-bad-bg);
+  color: var(--nn-bad-fg);
+}
+
+.yukleniyor {
+  color: var(--nn-text-muted);
+  background: var(--nn-none-bg);
+}
+
+.yan-menu {
+  background: var(--nn-sidebar-bg);
+  color: #ffffff;
+  padding: var(--nn-space);
+  border-radius: var(--nn-radius);
+}
+
+.yan-menu-oge {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.yan-menu-oge.aktif {
+  background: var(--nn-sidebar-active);
+}
+
+.grafik-kutu {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.grafik-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
 }

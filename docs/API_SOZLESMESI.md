@@ -211,6 +211,7 @@ Geçerli oturumu doğrulayan basit yönetici sağlık ucudur.
 - `GET /docs`: `enable_docs = true` iken yerel OpenAPI bağlantı sayfasını, aksi halde `404` döner.
 - `GET /redoc`: `enable_docs = true` iken yerel şema sayfasını, aksi halde `404` döner.
 - `GET /openapi.json`: `enable_docs = true` iken OpenAPI JSON şemasını, aksi halde `404` döner.
+- `GET /stil`: `enable_docs = true` iken bileşen galerisini (`web/stil.html`), aksi halde `404` döner.
 - `GET /health`: Sunucu sağlık kontrolü (`{"status": "ok"}`).
 - `GET /zones`: Yapılandırılmış kampüs bölgelerinin normalleştirilmiş listesini döner.
 - `POST /measurements`: Ölçüm kaydeder (`is_simulated=0` için `api_key`, `is_simulated=1` için `simulator_api_key` zorunlu).
