@@ -173,6 +173,11 @@
       return;
     }
 
+    if (rota.ad === "kesfet" && NN.kesfet && typeof NN.kesfet.render === "function") {
+      NN.kesfet.render(govde, signal);
+      return;
+    }
+
     _fetchJson("/api/public/summary", signal)
       .then(function (data) {
         _temizle(govde);

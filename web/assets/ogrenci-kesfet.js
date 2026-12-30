@@ -1,0 +1,115 @@
+(function (global) {
+  "use strict";
+
+  var NN = global.NN || {};
+  var filtre = "tum";
+  var gun = new Date().getDay() === 0 || new Date().getDay() === 6 ? "weekend" : "weekday";
+  var saat = new Date().getHours();
+
+  function rozet(zone) {
+    return NN.el("span", { className: "rozet " + (zone.durum || "veri-yok"), textContent: zone.etiket || "Veri yetersiz" });
+  }
+
+  function bolgeKarti(zone) {
+    var card = NN.el("a", { className: "kart kesfet-bolge", href: "#/bolge/" + encodeURIComponent(zone.slug) });
+    card.appendChild(NN.el("div", { className: "satir-sar", "aria-label": "Bölge durumu" },
+      NN.el("strong", { textContent: zone.ad }), rozet(zone)));
+    card.appendChild(NN.el("p", { className: "ikincil-not", textContent: [zone.bina, zone.kat].filter(Boolean).join(" · ") }));
+    if (zone.durum === "veri-yok" || zone.skor === null) {
+      card.appendChild(NN.el("p", { textContent: "Veri yetersiz" }));
+      return card;
+    }
+    card.appendChild(NN.el("p", { textContent: "Skor: " + Number(zone.skor).toFixed(1) }));
+    card.appendChild(NN.el("label", { className: "ikincil-not", textContent: "Medyan gecikme: " + (zone.medyan_gecikme_ms == null ? "veri yok" : zone.medyan_gecikme_ms + " ms") }));
+    var progress = NN.el("progress", { className: "kesfet-ilerleme", max: "150", value: String(Math.max(0, Math.min(150, Number(zone.medyan_gecikme_ms) || 0))), "aria-label": "Medyan gecikme göstergesi" });
+    card.appendChild(progress);
+    card.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Ölçüm aralığı: " + zone.olcum_kovasi }));
+    return card;
+  }
+
+  function drawZones(root, zones) {
+    while (root.firstChild) root.removeChild(root.firstChild);
+    var list = zones.slice().sort(function (a, b) {
+      if (a.skor == null) return b.skor == null ? a.ad.localeCompare(b.ad, "tr") : 1;
+      if (b.skor == null) return -1;
+      return b.skor - a.skor;
+    }).filter(function (zone) {
+      if (filtre === "sakin") return zone.durum === "iyi";
+      if (filtre === "dikkat") return zone.durum === "orta" || zone.durum === "zayif";
+      return true;
+    });
+    if (!list.length) {
+      root.appendChild(NN.bos("Bu filtrede gösterilecek bölge yok."));
+      return;
+    }
+    list.forEach(function (zone) { root.appendChild(bolgeKarti(zone)); });
+  }
+
+  function clear(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function render(container, signal) {
+    var heading = NN.el("h2", { textContent: "Kampüste internet nerede iyi?" });
+    container.appendChild(heading);
+    var summaryBox = NN.el("section", { className: "kart yigin" }, NN.yukleniyor("Kampüs özeti yükleniyor…"));
+    var bestBox = NN.el("section", { className: "kart yigin", "aria-labelledby": "en-iyi-baslik" },
+      NN.el("h2", { id: "en-iyi-baslik", textContent: "Şu an en iyi nokta" }));
+    var zoneBox = NN.el("section", { className: "yigin" });
+    container.appendChild(summaryBox);
+    container.appendChild(bestBox);
+    container.appendChild(NN.el("h2", { textContent: "Bölgeler" }));
+    var filters = NN.el("div", { className: "satir-sar", role: "group", "aria-label": "Bölge filtresi" });
+    [["tum", "Tümü"], ["sakin", "Sakin"], ["dikkat", "Dikkat"]].forEach(function (item) {
+      filters.appendChild(NN.el("button", { type: "button", className: "chip", "aria-pressed": String(filtre === item[0]), textContent: item[1], onClick: function () {
+        filtre = item[0];
+        Array.from(filters.children).forEach(function (button) { button.setAttribute("aria-pressed", String(button.textContent === item[1])); });
+        if (window._nnZones) drawZones(zoneBox, window._nnZones);
+      } }));
+    });
+    container.appendChild(filters);
+    zoneBox.className = "kesfet-grid";
+    container.appendChild(zoneBox);
+
+    Promise.all([
+      NN.api.get("/api/public/summary", { signal: signal }),
+      NN.api.get("/api/public/zones", { signal: signal })
+    ]).then(function (results) {
+      var summary = results[0] || {};
+      var zones = Array.isArray(results[1]) ? results[1] : [];
+      clear(summaryBox);
+      var insights = NN.el("ul", { className: "yigin" });
+      (summary.one_cikanlar || []).forEach(function (line) { insights.appendChild(NN.el("li", { textContent: String(line) })); });
+      summaryBox.appendChild(NN.el("div", { className: "satir-sar" }, NN.grafik.halka(summary.kampus_skoru, summary.kampus_skoru == null ? "veri-yok" : ""), insights));
+      window._nnZones = zones;
+      drawZones(zoneBox, zones);
+    }).catch(function () { clear(summaryBox); summaryBox.appendChild(NN.bos("Kampüs özeti yüklenemedi.")); });
+
+    var controls = NN.el("div", { className: "satir-sar" });
+    [ ["weekday", "Hafta içi"], ["weekend", "Hafta sonu"] ].forEach(function (item) {
+      controls.appendChild(NN.el("button", { type: "button", className: "chip", "aria-pressed": String(gun === item[0]), textContent: item[1], onClick: function () { gun = item[0]; loadBest(); } }));
+    });
+    var hour = NN.el("select", { "aria-label": "Saat seçimi" });
+    for (var h = 0; h < 24; h += 1) hour.appendChild(NN.el("option", { value: String(h), textContent: String(h).padStart(2, "0") + ":00" }));
+    hour.value = String(saat);
+    hour.addEventListener("change", function () { saat = Number(hour.value); loadBest(); });
+    controls.appendChild(hour);
+    bestBox.appendChild(controls);
+    function loadBest() {
+      NN.api.get("/api/public/best-spot?day=" + encodeURIComponent(gun) + "&hour=" + encodeURIComponent(saat), { signal: signal })
+        .then(function (spot) {
+          while (bestBox.children.length > 1) bestBox.removeChild(bestBox.lastChild);
+          bestBox.appendChild(controls);
+          if (!spot) { bestBox.appendChild(NN.bos("Bu saat için yeterli veri yok")); return; }
+          bestBox.appendChild(NN.el("strong", { textContent: spot.ad }));
+          bestBox.appendChild(rozet(spot));
+          bestBox.appendChild(NN.el("p", { textContent: "Skor: " + Number(spot.skor).toFixed(1) + " · Tahmini gecikme: " + spot.tahmini_gecikme_ms + " ms" }));
+          bestBox.appendChild(NN.el("a", { className: "dugme-ikincil", href: "#/bolge/" + encodeURIComponent(spot.slug), textContent: "Detay" }));
+        }).catch(function () { bestBox.appendChild(NN.bos("Öneri şu anda yüklenemiyor.")); });
+    }
+    loadBest();
+  }
+
+  NN.kesfet = { render: render };
+  global.NN = NN;
+})(typeof window !== "undefined" ? window : globalThis);

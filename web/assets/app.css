@@ -238,6 +238,28 @@ textarea {
   border-color: var(--nn-primary);
 }
 
+.kesfet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--nn-space);
+}
+
+.kesfet-bolge {
+  color: var(--nn-text);
+  display: grid;
+  gap: 0.5rem;
+  text-decoration: none;
+}
+
+.kesfet-bolge:hover,
+.kesfet-bolge:focus-visible {
+  border-color: var(--nn-primary);
+  outline: 3px solid var(--nn-primary);
+  outline-offset: 2px;
+}
+
+.kesfet-ilerleme { width: 100%; min-height: 0.75rem; accent-color: var(--nn-primary); }
+
 input,
 select,
 textarea {
