@@ -145,31 +145,14 @@
     }
 
     if (rota.ad === "harita") {
-      govde.appendChild(NN.bos("Kampüs haritası hazırlanıyor."));
+      NN.harita.render(govde);
       return;
     }
 
     govde.appendChild(NN.yukleniyor("Yükleniyor..."));
 
     if (rota.ad === "bolge") {
-      _fetchJson("/api/public/zones/" + encodeURIComponent(rota.slug), signal)
-        .then(function (data) {
-          _temizle(govde);
-          var ad = data && data.ad ? data.ad : rota.slug;
-          if (baslikEl) baslikEl.textContent = ad;
-          document.title = "NetNabız — " + ad;
-          _guncelleRozet(data && data.veri_turu);
-          govde.appendChild(NN.bos(ad + " bölge ekranı hazırlanıyor."));
-        })
-        .catch(function (err) {
-          if (err && err.name === "AbortError") return;
-          if (err && err.status === 404) {
-            _temizle(govde);
-            govde.appendChild(NN.bos("Bölge bulunamadı."));
-            return;
-          }
-          _hataKutusuGoster(govde, err);
-        });
+      NN.bolge.render(govde, rota.slug);
       return;
     }
 
