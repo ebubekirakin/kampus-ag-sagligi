@@ -132,6 +132,8 @@ def test_admin_responses_have_no_private_identifiers(admin_data_env):
     assert all(re.fullmatch(r"AP-\d+", ap["ap_takma_adi"]) for ap in aps["erisim_noktalari"])
     assert overview["veri_turu"] == "simulated"
     assert all(len(row["saatlik_medyan_gecikme_ms"]) == 24 for row in overview["bolge_saat_tablosu"])
+    assert overview["kpi"]["acik_sorun_sayisi"] == sum(1 for item in issues["sorunlar"] if item["durum"] == "acik" and item["onem"] in ("yuksek", "orta"))
+    assert overview["kpi"]["istatistiksel_sapma_sayisi"] == sum(1 for item in issues["sorunlar"] if item["durum"] == "acik" and item["onem"] == "dusuk")
 
 
 def test_issue_status_persists_across_cache_refresh_and_filters(admin_data_env):

@@ -1,0 +1,23 @@
+(function (global) {
+  "use strict";
+  var NN = global.NN;
+  var SAAT_ESIKLERI = { rahat: 50, yogun: 150 }; // Gecikme için tek gösterim ölçeği: ms.
+  function render(root) {
+    NN.api.get("/api/admin/overview").then(function (data) {
+      var kpi = data.kpi || {};
+      var cards = NN.el("div", { className: "kesfet-grid" });
+      [["Kampüs skoru", kpi.kampus_skoru], ["Açık sorun", kpi.acik_sorun_sayisi], ["İstatistiksel sapma", kpi.istatistiksel_sapma_sayisi], ["Toplam ölçüm", kpi.toplam_olcum], ["Elle doğrulanan", kpi.elle_dogrulanan_sayisi]].forEach(function (item) { cards.appendChild(NN.el("section", { className: "kart", textContent: item[0] + ": " + (item[1] == null ? "—" : item[1]) })); });
+      root.appendChild(cards);
+      var rows = data.bolge_saat_tablosu || [];
+      var hours = [6, 9, 12, 15, 18, 21];
+      root.appendChild(NN.el("h2", { textContent: "Bölge ve saat yoğunluğu" }));
+      root.appendChild(NN.grafik.isiTablosu(rows.map(function (row) { return row.ad; }), hours.map(function (hour) { return String(hour).padStart(2, "0") + ":00"; }), rows.map(function (row) { return hours.map(function (hour) { return row.saatlik_medyan_gecikme_ms[hour] == null ? null : row.saatlik_medyan_gecikme_ms[hour]; }); })));
+      root.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Rahat: 50 ms altı · Orta: 50–149 ms · Yoğun: 150 ms ve üzeri · —: veri yok" }));
+      root.appendChild(NN.el("h2", { textContent: "Öncelikli sorunlar" }));
+      (data.oncelikli_sorunlar || []).slice(0, 3).forEach(function (issue) { root.appendChild(NN.el("section", { className: "kart" }, NN.el("span", { className: "rozet " + (issue.onem === "yuksek" ? "zayif" : "orta"), textContent: issue.onem }), NN.el("strong", { textContent: issue.tur }), NN.el("p", { textContent: issue.bolge_adi }))); });
+      root.appendChild(NN.el("a", { href: "#/sorunlar", textContent: "Tüm sorunlar" }));
+    }).catch(function () { root.appendChild(NN.bos("Genel bakış yüklenemedi.")); });
+  }
+  NN.yonetimGenel = { render: render, saatEsikleri: SAAT_ESIKLERI };
+  global.NN = NN;
+})(window);

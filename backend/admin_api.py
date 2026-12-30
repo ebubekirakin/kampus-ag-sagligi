@@ -220,7 +220,8 @@ def admin_overview(_session: dict = Depends(require_admin_session)) -> dict[str,
     config = load_config()
     snap = _get_snapshot(config)
     merged_issues = _merge_issue_statuses(snap["base_issues"], config)
-    open_count = sum(1 for item in merged_issues if item["durum"] == "acik")
+    open_count = sum(1 for item in merged_issues if item["durum"] == "acik" and item["onem"] in ("yuksek", "orta"))
+    statistical_count = sum(1 for item in merged_issues if item["durum"] == "acik" and item["onem"] == "dusuk")
     prioritized = sorted(
         merged_issues,
         key=lambda item: (
@@ -234,6 +235,7 @@ def admin_overview(_session: dict = Depends(require_admin_session)) -> dict[str,
         "kpi": {
             "kampus_skoru": snap["kampus_skoru"],
             "acik_sorun_sayisi": open_count,
+            "istatistiksel_sapma_sayisi": statistical_count,
             "toplam_olcum": int(counts.get("total", 0)),
             "elle_dogrulanan_sayisi": int(counts.get("manual_verified", 0)),
         },
