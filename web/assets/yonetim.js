@@ -18,6 +18,7 @@
     view.replaceChildren();
     if (route === "genel") { NN.yonetimGenel.render(view); return; }
     if (route === "sorunlar") { NN.yonetimSorunlar.render(view, () => csrfToken, loggedOut); return; }
+    if (route === "trendler" && NN.yonetimTrendler) { NN.yonetimTrendler.render(view); return; }
     if (route === "trendler") { NN.yonetimTrendler.render(view); return; }
     if (route === "kalite") { NN.yonetimKalite.render(view); return; }
     if (route === "yzrapor") { NN.yonetimYz.render(view); return; }
