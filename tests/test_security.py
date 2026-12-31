@@ -29,6 +29,7 @@ class TestServerSecurity(unittest.TestCase):
         self.api_key = self.config["api_key"]
         self.simulator_api_key = self.config.get("simulator_api_key") or "unit-test-sim-key"
         self.config["simulator_api_key"] = self.simulator_api_key
+        self.config["zones"] = ["Kütüphane 1. kat Okuma salonu", "Yemekhane Zemin Kat"]
         self.valid_zone = self.config["zones"][0]
 
     @contextmanager
@@ -241,17 +242,20 @@ class TestServerSecurity(unittest.TestCase):
 
     def test_empty_building_and_floor_are_filled_from_zone(self):
         """Bina ve kat boş bırakılınca bölge adından tamamlanır."""
-        with self.temporary_database():
-            create_measurement(
-                self.make_measurement(building=None, floor=None),
-                self.make_request(),
-                self.api_key,
-            )
-            rows = self._current_store.fetch_measurements(limit=1)
-            row = rows[0] if rows else {}
-
-        self.assertEqual(row.get("building"), "Kütüphane")
-        self.assertEqual(row.get("floor"), "1. Kat")
+        for zone, expected_building, expected_floor in (
+            ("Kütüphane 1. kat Okuma salonu", "Kütüphane", "1. Kat"),
+            ("Yemekhane Zemin Kat", "Yemekhane", "Zemin Kat"),
+        ):
+            with self.subTest(zone=zone), self.temporary_database():
+                create_measurement(
+                    self.make_measurement(zone=zone, building=None, floor=None),
+                    self.make_request(),
+                    self.api_key,
+                )
+                rows = self._current_store.fetch_measurements(limit=1)
+                row = rows[0] if rows else {}
+            self.assertEqual(row.get("building"), expected_building)
+            self.assertEqual(row.get("floor"), expected_floor)
 
 
 
