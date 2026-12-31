@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import math
+import mimetypes
 from ipaddress import ip_address, ip_network
 from pathlib import Path
 from secrets import compare_digest
@@ -482,9 +483,19 @@ def list_measurements(
     )
 
 
+class _MimeFixedStaticFiles(StaticFiles):
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        if path.endswith(".js"):
+            response.headers["content-type"] = "application/javascript; charset=utf-8"
+        elif path.endswith(".css"):
+            response.headers["content-type"] = "text/css; charset=utf-8"
+        return response
+
+
 app.mount(
     "/assets",
-    StaticFiles(directory=WEB_DIR / "assets", check_dir=True),
+    _MimeFixedStaticFiles(directory=WEB_DIR / "assets", check_dir=True),
     name="web-assets",
 )
 
