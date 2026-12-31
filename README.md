@@ -131,7 +131,23 @@ Paket `manifest.md`, `tez_rakamlari.md`, CSV/Markdown tabloları ve SVG grafikle
 
 ## Web arayüzü
 
-Boş web iskeleti sunucu açıkken `http://127.0.0.1:8000/` (öğrenci) ve `http://127.0.0.1:8000/yonetim` (yönetici) adreslerinde açılır. CSS ve JavaScript dosyaları yerel `/assets/` yolundan sunulur; dış kaynak kullanılmaz. API belgeleri varsayılan olarak kapalıdır; yerel geliştirme için `enable_docs = true` ayarıyla açılabilir. Bu sayfalar şu an yalnızca yer tutucudur, ölçüm veya yönetim mantığı içermez. Güvenlik notları [GUVENLIK_WEB.md](docs/GUVENLIK_WEB.md) dosyasındadır.
+Web arayüzü asıl öğrenci ve yönetici arayüzüdür; CSS ve JavaScript yalnızca yerel `/assets/` yolundan yüklenir.
+
+| Sayfa | Adres | İçerik |
+|---|---|---|
+| Öğrenci | `http://127.0.0.1:8000/` | Keşfet, Harita, Bölge detayı ve Gizlilik (`#/kesfet`, `#/harita`, `#/bolge/<slug>`, `#/gizlilik`) |
+| Yönetici | `http://127.0.0.1:8000/yonetim` | Giriş ve Genel bakış, Sorunlar, Trendler, Veri kalitesi, Yapay zekâ raporu (`#/genel`, `#/sorunlar`, `#/trendler`, `#/kalite`, `#/yzrapor`) |
+
+Yönetici hesabı oluşturmak için `python tools/create_admin.py` komutunu çalıştır. Parolayı araçta gizli olarak gir; onu sohbete veya repoya yazma. `/docs`, `/redoc` ve `/openapi.json` varsayılan olarak kapalıdır. Yalnızca yerel geliştirmede `config.toml` içindeki `enable_docs = true` ile açılır.
+
+Gerçek ortamda PowerShell'de önce kendi yerel `config.real.toml` dosyanı hazırla, sonra:
+
+```powershell
+$env:NETNABIZ_CONFIG = "config.real.toml"
+uvicorn backend.main:app --reload --no-access-log --no-proxy-headers
+```
+
+Eski Streamlit ekranı `streamlit run dashboard/app.py` ile açılan **yedek analiz panelidir**; güncel öğrenci ve yönetici arayüzü yukarıdaki web sayfalarıdır. Güvenlik ayrıntıları [GUVENLIK_WEB.md](docs/GUVENLIK_WEB.md) içindedir.
 
 ## Paneli (Dashboard) çalıştırma
 
