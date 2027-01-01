@@ -63,12 +63,14 @@ def test_public_payloads_allowlisted_and_privacy_filtered(public_env):
     zones = public_zones(request_from())
     detail = public_zone_detail(zones[0]["slug"], request_from())
     campus_map = public_campus_map(request_from())
-    allowed_summary = {"kampus_skoru", "en_iyi_bolge", "one_cikanlar", "veri_turu", "son_guncelleme"}
+    allowed_summary = {"kampus_skoru", "kampus_durum", "kampus_etiket", "en_iyi_bolge", "one_cikanlar", "veri_turu", "son_guncelleme"}
     allowed_zone = {"slug", "ad", "bina", "kat", "alan", "skor", "durum", "etiket",
                     "medyan_gecikme_ms", "medyan_indirme_mbps", "medyan_sinyal_dbm", "olcum_kovasi", "veri_turu"}
     assert set(summary) == allowed_summary
     assert all(set(zone) == allowed_zone for zone in zones)
     assert len(summary["one_cikanlar"]) in (3, 4)
+    assert summary["kampus_durum"] == "iyi"
+    assert summary["kampus_etiket"] == "İyi"
     assert set(detail["saatlik_medyan_gecikme_ms"]) == {"hafta_ici", "hafta_sonu"}
     assert len(detail["saatlik_medyan_gecikme_ms"]["hafta_ici"]) == 24
     assert detail["saatlik_medyan_gecikme_ms"]["hafta_ici"][10] is not None
@@ -109,6 +111,8 @@ def test_k_anonymity_hour_minimum_and_empty_data(public_env):
     load_config.cache_clear()
     empty_summary = public_summary(request_from())
     assert empty_summary["kampus_skoru"] is None
+    assert empty_summary["kampus_durum"] == "veri-yok"
+    assert empty_summary["kampus_etiket"] == "Veri yok"
     assert all(zone["durum"] == "veri-yok" for zone in public_zones(request_from()))
 
 
@@ -128,7 +132,17 @@ def test_slug_is_stable_unique_unknown_slug_404_and_best_spot_validation(public_
         with pytest.raises(HTTPException) as error:
             public_best_spot(day, hour, request_from())
         assert error.value.status_code == 422
-    assert public_best_spot("weekday", 12, request_from()) is not None
+    spot = public_best_spot("weekday", 12, request_from())
+    assert spot is not None
+    assert spot["durum"] == "iyi" and spot["etiket"] == "İyi"
+
+
+def test_public_score_status_uses_analytics_badge_mapping(public_env):
+    from backend.public_api import _status
+
+    config = load_config()
+    assert _status(81.0, config) == ("iyi", "İyi")
+    assert _status(94.2, config) == ("iyi", "İyi")
 
 
 def test_rate_limit_is_memory_only_and_read_connection_is_read_only(public_env):

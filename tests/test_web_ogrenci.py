@@ -56,3 +56,12 @@ def test_student_pages_resolve_loading_and_data_badge_state():
         text = (assets / name).read_text(encoding="utf-8")
         assert marker in text
         assert "AbortError" in text or name == "ogrenci-kesfet.js"
+
+
+def test_kesfet_status_label_comes_from_api_and_no_data_label_is_conditional():
+    source = (BASE_DIR / "web" / "assets" / "ogrenci-kesfet.js").read_text(encoding="utf-8")
+    assert 'var campusStatus = summary.kampus_durum || "veri-yok";' in source
+    assert 'campusStatus === "veri-yok" ? "Veri yok" : summary.kampus_etiket' in source
+    assert 'className: "rozet " + campusStatus' in source
+    assert 'textContent: spot.etiket' not in source  # rozet(spot) API durum/etiket alanlarını kullanır.
+    assert 'zone.etiket || "Veri yetersiz"' in source

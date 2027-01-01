@@ -15,6 +15,8 @@ Kampüs skorunu, en iyi bölgeyi, kodla oluşturulan kısa öne çıkanları, ve
 ```json
 {
   "kampus_skoru": 82.4,
+  "kampus_durum": "iyi",
+  "kampus_etiket": "İyi",
   "en_iyi_bolge": "Ornek Bina 1. kat Calisma alani",
   "one_cikanlar": [
     "En iyi bölge: Ornek Bina 1. kat Calisma alani (skor 82.4).",
@@ -26,7 +28,7 @@ Kampüs skorunu, en iyi bölgeyi, kodla oluşturulan kısa öne çıkanları, ve
 }
 ```
 
-Boş veri durumunda skor ve bölge `null`, öne çıkanlar açıklayıcı metin, son güncelleme `null` olur.
+Boş veri durumunda skor ve bölge `null`, `kampus_durum` `veri-yok`, `kampus_etiket` `Veri yok`, öne çıkanlar açıklayıcı metin ve son güncelleme `null` olur.
 
 ## `GET /api/public/zones`
 
@@ -86,7 +88,21 @@ Bina → kat → bölge hiyerarşisini, slug, ad, skor ve durumla verir. Veri ol
 
 ## `GET /api/public/best-spot?day=weekday|weekend&hour=0-23`
 
-Mevsimsel gecikme tahminiyle en düşük gecikmeli, yeterli verisi olan bölgeyi önerir. Geçersiz parametre `422`; uygun bölge yoksa `null` döner.
+Mevsimsel gecikme tahminiyle en düşük gecikmeli, yeterli verisi olan bölgeyi önerir. Yanıtta `durum` ve `etiket` de bulunur; bunlar bölge skorunun mevcut analitik sınıflandırmasından gelir. Geçersiz parametre `422`; uygun bölge yoksa `null` döner.
+
+Örnek yanıt:
+
+```json
+{
+  "slug": "ornek-bina-1-kat-calisma-alani",
+  "ad": "Örnek Bina 1. kat Çalışma alanı",
+  "skor": 94.2,
+  "durum": "iyi",
+  "etiket": "İyi",
+  "tahmini_gecikme_ms": 28.5,
+  "veri_turu": "simulated"
+}
+```
 
 ---
 

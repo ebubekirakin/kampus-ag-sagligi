@@ -131,6 +131,9 @@ def _build_snapshot(config: dict) -> dict[str, Any]:
 
     scored = [item for item in public_zones if item["skor"] is not None]
     campus_score = round(float(pd.Series([item["skor"] for item in scored]).median()), 1) if scored else None
+    campus_status, campus_label = _status(campus_score, config)
+    if campus_score is None:
+        campus_label = "Veri yok"
     best = max(scored, key=lambda item: item["skor"]) if scored else None
     weak = min(scored, key=lambda item: item["skor"]) if scored else None
     participation = compute_participation_density(frame, config) if not frame.empty else {"hourly_distribution": {}}
@@ -154,6 +157,7 @@ def _build_snapshot(config: dict) -> dict[str, Any]:
     # tanımlayıcıları bu genel API'nin belleğinde de gereksiz yere kalmasın.
     public_frame = frame[["zone", "rtt_ms", "hour", "is_weekend"]].copy() if not frame.empty else frame
     return {"veri_turu": data_type, "bolgeler": public_zones, "kampus_skoru": campus_score,
+            "kampus_durum": campus_status, "kampus_etiket": campus_label,
             "en_iyi_bolge": best["ad"] if best else None, "one_cikanlar": highlights,
             "son_guncelleme": updated, "_frame": public_frame}
 
@@ -208,7 +212,8 @@ def _public_zone_detail(snapshot: dict[str, Any], zone: dict[str, Any]) -> dict[
 def public_summary(request: Request) -> dict[str, Any]:
     _check_rate_limit(request)
     snapshot = _snapshot()
-    return {key: snapshot[key] for key in ("kampus_skoru", "en_iyi_bolge", "one_cikanlar", "veri_turu", "son_guncelleme")}
+    return {key: snapshot[key] for key in ("kampus_skoru", "kampus_durum", "kampus_etiket",
+                                           "en_iyi_bolge", "one_cikanlar", "veri_turu", "son_guncelleme")}
 
 
 def public_zones(request: Request) -> list[dict[str, Any]]:
@@ -253,5 +258,6 @@ def public_best_spot(day: str, hour: int, request: Request) -> dict[str, Any] | 
         return None
     estimate, zone = min(candidates, key=lambda row: (row[0], -row[1]["skor"]))
     return {"slug": zone["slug"], "ad": zone["ad"], "skor": zone["skor"],
-            "durum": zone["durum"], "tahmini_gecikme_ms": round(float(estimate), 1),
+            "durum": zone["durum"], "etiket": zone["etiket"],
+            "tahmini_gecikme_ms": round(float(estimate), 1),
             "veri_turu": snapshot["veri_turu"]}

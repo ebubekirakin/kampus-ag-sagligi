@@ -80,9 +80,14 @@
       var summary = results[0] || {};
       var zones = Array.isArray(results[1]) ? results[1] : [];
       clear(summaryBox);
+      var campusStatus = summary.kampus_durum || "veri-yok";
+      var campusLabel = campusStatus === "veri-yok" ? "Veri yok" : summary.kampus_etiket;
       var insights = NN.el("ul", { className: "yigin" });
       (summary.one_cikanlar || []).forEach(function (line) { insights.appendChild(NN.el("li", { textContent: String(line) })); });
-      summaryBox.appendChild(NN.el("div", { className: "satir-sar" }, NN.grafik.halka(summary.kampus_skoru, summary.kampus_skoru == null ? "veri-yok" : ""), insights));
+      var campusStatusText = NN.el("div", { className: "yigin" },
+        NN.el("strong", { textContent: "Kampüs skoru" }),
+        NN.el("span", { className: "rozet " + campusStatus, textContent: campusLabel }));
+      summaryBox.appendChild(NN.el("div", { className: "satir-sar" }, NN.grafik.halka(summary.kampus_skoru, campusStatus), campusStatusText, insights));
       window._nnZones = zones;
       drawZones(zoneBox, zones);
     }).catch(function (error) {
