@@ -11,15 +11,23 @@
   }
 
   function bolgeKarti(zone) {
-    var card = NN.el("a", { className: "kart kesfet-bolge", href: "#/bolge/" + encodeURIComponent(zone.slug) });
-    card.appendChild(NN.el("div", { className: "satir-sar", "aria-label": "Bölge durumu" },
-      NN.el("strong", { textContent: zone.ad }), rozet(zone)));
-    card.appendChild(NN.el("p", { className: "ikincil-not", textContent: [zone.bina, zone.kat].filter(Boolean).join(" · ") }));
+    var durumSinif = "durum-" + (zone.durum || "veri-yok");
+    var card = NN.el("a", { className: "kart kesfet-bolge " + durumSinif, href: "#/bolge/" + encodeURIComponent(zone.slug) });
+    var skorText = (zone.durum === "veri-yok" || zone.skor === null) ? "—" : Number(zone.skor).toFixed(0);
+    card.appendChild(NN.el("div", { className: "kesfet-bolge-ust", "aria-label": "Bölge durumu" },
+      NN.el("div", { className: "yigin" },
+        NN.el("strong", { textContent: zone.ad }),
+        NN.el("span", { className: "ikincil-not", textContent: [zone.bina, zone.kat].filter(Boolean).join(" · ") })
+      ),
+      NN.el("div", { className: "satir-sar" },
+        rozet(zone),
+        NN.el("span", { className: "kesfet-bolge-skor", textContent: skorText })
+      )
+    ));
     if (zone.durum === "veri-yok" || zone.skor === null) {
-      card.appendChild(NN.el("p", { textContent: "Veri yetersiz" }));
+      card.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Veri yetersiz" }));
       return card;
     }
-    card.appendChild(NN.el("p", { textContent: "Skor: " + Number(zone.skor).toFixed(1) }));
     card.appendChild(NN.el("label", { className: "ikincil-not", textContent: "Medyan gecikme: " + (zone.medyan_gecikme_ms == null ? "veri yok" : zone.medyan_gecikme_ms + " ms") }));
     var progress = NN.el("progress", { className: "kesfet-ilerleme", max: "150", value: String(Math.max(0, Math.min(150, Number(zone.medyan_gecikme_ms) || 0))), "aria-label": "Medyan gecikme göstergesi" });
     card.appendChild(progress);
@@ -51,15 +59,18 @@
 
   function render(container, signal, summaryPromise) {
     clear(container);
-    var heading = NN.el("h2", { textContent: "Kampüste internet nerede iyi?" });
-    container.appendChild(heading);
-    var summaryBox = NN.el("section", { className: "kart yigin" }, NN.yukleniyor("Kampüs özeti yükleniyor…"));
-    var bestBox = NN.el("section", { className: "kart yigin", "aria-labelledby": "en-iyi-baslik" },
-      NN.el("h2", { id: "en-iyi-baslik", textContent: "Şu an en iyi nokta" }));
+    var pageTitle = document.getElementById("sayfa-baslik");
+    if (pageTitle) pageTitle.textContent = "Kampüste internet nerede iyi?";
+    container.appendChild(NN.el("span", { className: "ikincil-not", textContent: "Keşfet" }));
+    var summaryBox = NN.el("section", { className: "kart kesfet-ozet yigin" }, NN.yukleniyor("Kampüs özeti yükleniyor…"));
+    var bestBox = NN.el("section", { className: "kesfet-hero", "aria-labelledby": "en-iyi-baslik" },
+      NN.el("span", { id: "en-iyi-baslik", className: "kesfet-hero-etiket", textContent: "ŞU AN EN İYİ NOKTA" }));
     var zoneBox = NN.el("section", { className: "yigin" });
     zoneBox.appendChild(NN.yukleniyor("Bölgeler yükleniyor…"));
-    container.appendChild(summaryBox);
     container.appendChild(bestBox);
+    var controls = NN.el("div", { className: "kesfet-secici-serit" });
+    container.appendChild(controls);
+    container.appendChild(summaryBox);
     container.appendChild(NN.el("h2", { textContent: "Bölgeler" }));
     var filters = NN.el("div", { className: "satir-sar", role: "group", "aria-label": "Bölge filtresi" });
     [["tum", "Tümü"], ["sakin", "Sakin"], ["dikkat", "Dikkat"]].forEach(function (item) {
@@ -97,7 +108,6 @@
       zoneBox.appendChild(NN.bos("Bölgeler yüklenemedi."));
     });
 
-    var controls = NN.el("div", { className: "satir-sar" });
     [ ["weekday", "Hafta içi"], ["weekend", "Hafta sonu"] ].forEach(function (item) {
       controls.appendChild(NN.el("button", { type: "button", className: "chip", "aria-pressed": String(gun === item[0]), textContent: item[1], onClick: function () { gun = item[0]; loadBest(); } }));
     });
@@ -106,21 +116,21 @@
     hour.value = String(saat);
     hour.addEventListener("change", function () { saat = Number(hour.value); loadBest(); });
     controls.appendChild(hour);
-    bestBox.appendChild(controls);
     function loadBest() {
       NN.api.get("/api/public/best-spot?day=" + encodeURIComponent(gun) + "&hour=" + encodeURIComponent(saat), { signal: signal })
         .then(function (spot) {
           while (bestBox.children.length > 1) bestBox.removeChild(bestBox.lastChild);
-          bestBox.appendChild(controls);
           if (!spot) { bestBox.appendChild(NN.bos("Bu saat için yeterli veri yok")); return; }
-          bestBox.appendChild(NN.el("strong", { textContent: spot.ad }));
-          bestBox.appendChild(rozet(spot));
-          bestBox.appendChild(NN.el("p", { textContent: "Skor: " + Number(spot.skor).toFixed(1) + " · Tahmini gecikme: " + spot.tahmini_gecikme_ms + " ms" }));
-          bestBox.appendChild(NN.el("a", { className: "dugme-ikincil", href: "#/bolge/" + encodeURIComponent(spot.slug), textContent: "Detay" }));
+          bestBox.appendChild(NN.el("div", { className: "satir-sar" },
+            NN.el("p", { className: "kesfet-hero-baslik", textContent: spot.ad }),
+            NN.el("span", { className: "kesfet-bolge-skor", textContent: Number(spot.skor).toFixed(1) }),
+            rozet(spot)
+          ));
+          bestBox.appendChild(NN.el("p", { textContent: "Tahmini gecikme: " + spot.tahmini_gecikme_ms + " ms" }));
+          bestBox.appendChild(NN.el("a", { className: "dugme-ikincil kesfet-hero-detay", href: "#/bolge/" + encodeURIComponent(spot.slug), textContent: "Detay" }));
         }).catch(function (error) {
           if (error && error.name === "AbortError") return;
           while (bestBox.children.length > 1) bestBox.removeChild(bestBox.lastChild);
-          bestBox.appendChild(controls);
           bestBox.appendChild(NN.bos("Öneri şu anda yüklenemiyor."));
         });
     }

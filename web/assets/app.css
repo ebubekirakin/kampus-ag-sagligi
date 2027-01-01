@@ -57,9 +57,9 @@ body {
 }
 
 main {
-  max-width: 1200px;
+  max-width: 1040px;
   margin: 0 auto;
-  padding: 1.25rem;
+  padding: 1.5rem 1rem;
 }
 
 main:focus {
@@ -245,14 +245,98 @@ textarea {
 .kesfet-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--nn-space);
+  gap: 1rem;
+}
+
+.kesfet-hero {
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+  color: #ffffff;
+  border: 1px solid #115e59;
+  border-radius: 16px;
+  padding: 1.5rem;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.kesfet-hero-etiket {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #e2e8f0;
+}
+
+.kesfet-hero-baslik {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.kesfet-hero-detay {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: #ffffff;
+  justify-self: start;
+}
+
+.kesfet-secici-serit {
+  background: var(--nn-surface);
+  border: 1px solid var(--nn-border-soft);
+  border-radius: 16px;
+  padding: 0.75rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.kesfet-ozet {
+  border-left: 4px solid var(--nn-primary);
+  padding: 1.5rem;
+}
+
+.kesfet-ozet .grafik-svg,
+.kesfet-ozet svg {
+  width: 110px;
+  height: 110px;
+  flex-shrink: 0;
+}
+
+.kesfet-ozet ul {
+  line-height: 1.65;
+  margin: 0;
+  padding-left: 1.25rem;
 }
 
 .kesfet-bolge {
   color: var(--nn-text);
   display: grid;
   gap: 0.5rem;
+  padding: 1rem;
+  border-radius: 16px;
+  border-left: 4px solid var(--nn-border);
   text-decoration: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kesfet-bolge.durum-iyi { border-left-color: #166534; }
+.kesfet-bolge.durum-orta { border-left-color: #92400e; }
+.kesfet-bolge.durum-zayif { border-left-color: #991b1b; }
+.kesfet-bolge.durum-veri-yok { border-left-color: #64748b; }
+
+.kesfet-bolge-ust {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.kesfet-bolge-skor {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .kesfet-bolge:hover,
@@ -260,9 +344,13 @@ textarea {
   border-color: var(--nn-primary);
   outline: 3px solid var(--nn-primary);
   outline-offset: 2px;
+  transform: translateY(-2px);
 }
 
-.kesfet-ilerleme { width: 100%; min-height: 0.75rem; accent-color: var(--nn-primary); }
+.kesfet-ilerleme { width: 100%; height: 6px; min-height: 6px; accent-color: var(--nn-primary); }
+.kesfet-bolge.durum-iyi .kesfet-ilerleme { accent-color: #166534; }
+.kesfet-bolge.durum-orta .kesfet-ilerleme { accent-color: #92400e; }
+.kesfet-bolge.durum-zayif .kesfet-ilerleme { accent-color: #991b1b; }
 
 .tema-yonetim .admin-top { display: flex; align-items: center; gap: 1rem; padding: 1rem; }
 .tema-yonetim .admin-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; }
