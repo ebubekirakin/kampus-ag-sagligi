@@ -99,7 +99,7 @@
       NN.el("section", { className: "kart yigin" },
         NN.el("h2", { textContent: "Veri işleme ve gizlilik ilkeleri" }),
         NN.el("p", { textContent: "Küçük veya az ölçümlü bölgelerde sayısal değer gösterilmez. Veriler kampüs dışına çıkmaz; yapay zekâ yalnızca anonim özeti görür." }),
-        NN.el("p", { className: "ikincil-not", textContent: "İletişim: [Bilgi İşlem iletişim bilgisi]" })
+        NN.el("p", { className: "ikincil-not", textContent: "Bu sayfa bir bitirme projesi prototipidir. Veri kullanımıyla ilgili sorularınız için proje sahibiyle iletişime geçebilirsiniz." })
       )
     );
   }

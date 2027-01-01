@@ -26,8 +26,9 @@ def test_student_index_html_structure_and_landmarks():
 
 def test_student_privacy_text_and_placeholder():
     js_text = (BASE_DIR / "web" / "assets" / "ogrenci.js").read_text(encoding="utf-8")
-    for phrase in ("Adın", "telefon numaran", "konumun", "ham IP", "[Bilgi İşlem iletişim bilgisi]"):
+    for phrase in ("Adın", "telefon numaran", "konumun", "ham IP", "Bu sayfa bir bitirme projesi prototipidir."):
         assert phrase in js_text
+    assert "[Bilgi İşlem iletişim bilgisi]" not in js_text
 
 
 def test_student_routes_and_assets_exist():
