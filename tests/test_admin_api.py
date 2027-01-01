@@ -147,6 +147,12 @@ def test_faulty_ap_is_high_severity_and_uses_red_badge(admin_data_env):
     assert 'yuksek: "Yüksek"' in source
 
 
+def test_admin_data_type_badge_uses_readable_labels():
+    source = (BASE_DIR / "web" / "assets" / "yonetim.js").read_text(encoding="utf-8")
+    assert 'data.veri_turu === "simulated" ? "Simüle veri"' in source
+    assert 'data.veri_turu === "real" ? "Gerçek veri"' in source
+
+
 def test_issue_status_persists_across_cache_refresh_and_filters(admin_data_env):
     _cfg_path, _store, _config = admin_data_env
     session = {"username": "admin1", "csrf_token": "tok"}

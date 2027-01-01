@@ -33,7 +33,11 @@
   function loggedIn(data) {
     csrfToken = data.csrf_token || ""; loginPanel.classList.add("hidden"); adminPanel.classList.remove("hidden");
     document.getElementById("session-user").textContent = data.username || "";
-    document.getElementById("data-badge").textContent = data.veri_turu || "Veri türü";
+    var dataTypeLabel = data.veri_turu === "simulated" ? "Simüle veri"
+      : data.veri_turu === "real" ? "Gerçek veri"
+      : data.veri_turu === "all" ? "Tüm veriler"
+      : "Veri türü alınamadı";
+    document.getElementById("data-badge").textContent = dataTypeLabel;
     const logoutButton = document.getElementById("logout-btn");
     const accountTools = logoutButton.parentElement;
     if (!accountTools.querySelector(".student-screen-link")) {
