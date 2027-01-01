@@ -122,6 +122,12 @@
     for (var i = 0; i < ogeler.length; i += 1) {
       var item = ogeler[i];
       var y = 16 + i * 32;
+      if (item.deger === null || item.deger === undefined) {
+        svg.appendChild(svgEl("rect", { x: "180", y: y, width: "240", height: "20", rx: "4", fill: "#f1f5f9", stroke: "#64748b", "stroke-dasharray": "4 3" }));
+        svg.appendChild(svgEl("title", {}, "Veri yok"));
+        svg.appendChild(svgEl("text", { x: "188", y: y + 15, "font-size": "12", fill: "#475569" }, "Veri yok"));
+        continue;
+      }
       var bw = Math.max(2, (Number(item.deger || 0) / maxVal) * 240);
       svg.appendChild(svgEl("text", { x: "8", y: y + 15, "font-size": "12", fill: "#0f172a" }, item.etiket));
       svg.appendChild(svgEl("rect", { x: "180", y: y, width: bw.toFixed(1), height: "20", rx: "4", fill: statusColor(item.durum) }));
