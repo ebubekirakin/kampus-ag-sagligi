@@ -10,6 +10,11 @@
   const view = document.getElementById("admin-view");
   const nav = document.getElementById("admin-nav");
   const routes = [["genel", "Genel bakış"], ["sorunlar", "Sorunlar"], ["trendler", "Trendler"], ["kalite", "Veri kalitesi"], ["yzrapor", "Yapay zekâ raporu"]];
+  const loginTitle = loginPanel.querySelector("h1");
+  if (loginTitle) loginTitle.textContent = "Yönetici girişi";
+  else loginPanel.insertBefore(NN.el("h1", { textContent: "Yönetici girişi" }), loginForm);
+  loginPanel.insertBefore(NN.el("p", { textContent: "Bu alan yalnızca yetkili yöneticiler içindir. Öğrenciler için giriş gerekmez." }), loginForm);
+  loginPanel.insertBefore(NN.el("a", { className: "dugme-ikincil", href: "/", textContent: "← Öğrenci ekranına git" }), loginForm);
   function loggedOut(message) { csrfToken = ""; adminPanel.classList.add("hidden"); loginPanel.classList.remove("hidden"); error.textContent = message || ""; }
   NN.api.on401 = () => loggedOut("Oturum süresi doldu, tekrar giriş yap.");
   function showRoute() {
@@ -29,6 +34,11 @@
     csrfToken = data.csrf_token || ""; loginPanel.classList.add("hidden"); adminPanel.classList.remove("hidden");
     document.getElementById("session-user").textContent = data.username || "";
     document.getElementById("data-badge").textContent = data.veri_turu || "Veri türü";
+    const logoutButton = document.getElementById("logout-btn");
+    const accountTools = logoutButton.parentElement;
+    if (!accountTools.querySelector(".student-screen-link")) {
+      accountTools.insertBefore(NN.el("a", { className: "dugme-ikincil student-screen-link", href: "/", textContent: "Öğrenci ekranı" }), logoutButton);
+    }
     showRoute();
   }
   loginForm.addEventListener("submit", async (event) => {
