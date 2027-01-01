@@ -6,6 +6,17 @@ Yalnızca doğrulanmış ve `public_data` ayarında seçilmiş veri türü (`sim
 
 API hiçbir yanıtta ağ adı, modem adresi, cihaz kimliği, erişim noktası adı/takma adı, ham ölçüm satırı, kayıt kimliği, dakika/saniye düzeyinde zaman, doğrulama yöntemi/sayısı, yönetici teşhisi veya yapay zekâ metni döndürmez. Bölge adı ve bina/kat/alan adları kampüsün yapılandırılmış genel konum etiketleridir.
 
+## Web ölçümü
+
+`web_measure_enabled = true` iken aşağıdaki uçlar açılır; ayar `false` (varsayılanı olmayan özel ayar) ise tümü `404` döner. Tüm yanıtlar `Cache-Control: no-store` taşır. İstemci IP'si yalnızca bellekte hız sınırı ve kampüs ağı hesabı için kullanılır; forwarded başlıkları yok sayılır. POST isteklerinde `Origin` gönderilmişse `Host` ile eşleşmelidir; CORS etkin değildir.
+
+- `GET /api/public/measure/ping`: `{"ok": true}` döner. İstemci başına dakikada 60 istek.
+- `GET /api/public/measure/down?kb=N`: 1–2048 KB rastgele bayt (`application/octet-stream`) döner; varsayılan `N=512`, aralık dışı değer `422` olur. İstemci başına dakikada 60 istek.
+- `POST /api/public/measure/up`: En fazla 1 MB gövdeyi okuyup atar ve `{"bytes": n}` döner; sınır aşımı `413` olur. İstemci başına dakikada 60 istek.
+- `POST /api/public/measure/submit`: JSON gövdesi `{ "zone": "slug", "rtt_ms": null, "loss_pct": null, "down_mbps": null, "up_mbps": null, "consent": true }` biçimindedir. `zone` yapılandırılmış bölge slug'ı, en az bir ölçüm geçerli ve `consent` true olmalıdır; ek alan, bilinmeyen bölge, geçersiz/sonlu olmayan sayı veya eksik rıza `422` olur. Doğrudan bağlantı IP'si kampüs aralığındaysa sunucu `source="web"`, `is_simulated=0`, `campus_confidence=0.7` ve `is_verified=1` ile kaydeder; değilse kayıt oluşturmaz. Yanıt sırasıyla `{"kaydedildi": true, "dogrulandi": true}` veya iki alanı false olan nesnedir. İstemci başına dakikada 5 istek.
+
+Hız sınırı aşımlarında `429` ve `Retry-After` döner.
+
 ## `GET /api/public/summary`
 
 Kampüs skorunu, en iyi bölgeyi, kodla oluşturulan kısa öne çıkanları, veri türünü ve saat düzeyindeki son güncelleme bilgisini verir.

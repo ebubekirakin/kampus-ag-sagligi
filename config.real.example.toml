@@ -15,6 +15,8 @@ zones = [
 
 # Açık web sayfasında gösterilecek veri türü: "simulated" veya "real".
 public_data = "simulated"
+# Gerçek ortamda varsayılan olarak web ölçüm uçlarını kapalı tutar.
+web_measure_enabled = false
 # Yerel OpenAPI belgelerini açar; normal kullanımda kapalı tutun.
 enable_docs = false
 # Oturumların geçerlilik süresi (F1c'de kullanılacak).

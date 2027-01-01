@@ -11,15 +11,18 @@ import hmac
 import json
 import math
 import mimetypes
+import threading
+import time
 from ipaddress import ip_address, ip_network
 from pathlib import Path
-from secrets import compare_digest
+from secrets import compare_digest, token_bytes
 from typing import Literal, Optional
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, field_validator, model_validator
 
 from backend import auth as auth_module
 from backend.auth import (
@@ -41,6 +44,68 @@ SECURITY_CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
     "connect-src 'self'; frame-ancestors 'none'"
 )
+_web_measure_lock = threading.Lock()
+_web_measure_rate: dict[tuple[str, str], tuple[int, int]] = {}
+
+
+def _web_measure_enabled() -> bool:
+    if not load_config().get("web_measure_enabled", False):
+        raise HTTPException(status_code=404, detail="Bulunamadı.")
+
+
+def _web_measure_rate_limit(request: Request, operation: str) -> None:
+    """Web ölçüm IP'sini yalnızca hız sınırı belleğinde tutar."""
+    host = get_direct_client_ip(request)
+    now = time.monotonic()
+    window = int(now // 60)
+    limit = 5 if operation == "submit" else 60
+    key = (host, operation)
+    with _web_measure_lock:
+        old_window, count = _web_measure_rate.get(key, (window, 0))
+        if old_window != window:
+            old_window, count = window, 0
+        if count >= limit:
+            raise HTTPException(status_code=429, detail="İstek sınırı aşıldı.",
+                                headers={"Retry-After": str(max(1, 60 - int(now % 60)))})
+        _web_measure_rate[key] = (old_window, count + 1)
+        for old_key, (old, _count) in list(_web_measure_rate.items()):
+            if window - old > 1:
+                _web_measure_rate.pop(old_key, None)
+
+
+def _check_measure_origin(request: Request) -> None:
+    origin = request.headers.get("origin")
+    if origin:
+        from urllib.parse import urlparse
+        host = request.headers.get("host", "")
+        if not host or urlparse(origin).netloc.casefold() != host.casefold():
+            raise HTTPException(status_code=403, detail="Origin başlığı Host ile eşleşmiyor.")
+
+
+def _check_measure_upload_length(content_length: str | None) -> None:
+    if content_length and content_length.isdigit() and int(content_length) > 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Gövde 1 MB sınırını aşıyor.")
+
+
+class WebMeasureSubmit(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    zone: str = Field(min_length=1, max_length=200)
+    rtt_ms: Optional[float] = Field(default=None, ge=0, le=10000, allow_inf_nan=False)
+    loss_pct: Optional[float] = Field(default=None, ge=0, le=100, allow_inf_nan=False)
+    down_mbps: Optional[float] = Field(default=None, ge=0, le=10000, allow_inf_nan=False)
+    up_mbps: Optional[float] = Field(default=None, ge=0, le=10000, allow_inf_nan=False)
+    consent: StrictBool
+
+    @field_validator("zone")
+    @classmethod
+    def normalize_zone(cls, value: str) -> str:
+        return normalize_zone_name(value)
+
+    @model_validator(mode="after")
+    def require_measurement(self):
+        if all(getattr(self, field) is None for field in ("rtt_ms", "loss_pct", "down_mbps", "up_mbps")):
+            raise ValueError("En az bir ölçüm alanı doldurulmalıdır.")
+        return self
 
 
 def validate_public_data(config: dict) -> str:
@@ -75,7 +140,10 @@ app = FastAPI(
 async def add_security_headers(request: Request, call_next):
     """Tüm yanıtlara temel güvenlik başlıkları ekler ve hataları sadeleştirir."""
     try:
-        response = await call_next(request)
+        if request.url.path.startswith("/api/public/measure/") and not load_config().get("web_measure_enabled", False):
+            response = JSONResponse(status_code=404, content={"detail": "Bulunamadı."})
+        else:
+            response = await call_next(request)
     except Exception:
         response = JSONResponse(
             status_code=500,
@@ -92,7 +160,10 @@ async def add_security_headers(request: Request, call_next):
     if path == "/yonetim" or path.startswith("/yonetim/") or path == "/api/admin" or path.startswith("/api/admin/"):
         response.headers["Cache-Control"] = "no-store"
     if path.startswith("/api/public/"):
-        response.headers["Cache-Control"] = "public, max-age=60" if response.status_code != 429 else "no-store"
+        response.headers["Cache-Control"] = (
+            "no-store" if path.startswith("/api/public/measure/") or response.status_code == 429
+            else "public, max-age=60"
+        )
     return response
 
 
@@ -251,7 +322,7 @@ class MeasurementCreate(BaseModel):
         return self
 
 
-def hash_device_id(device_hash: str, salt: str) -> str:
+def hash_device_id(device_hash: str | bytes, salt: str) -> str:
     """İstemciden gelen device_hash değerini sunucudaki hash_salt ile HMAC-SHA256 kullanarak yeniden hash'ler."""
     example_salt = "BU_DEGERI_KENDI_CONFIG_DOSYANDA_DEGISTIR"
     if (
@@ -263,7 +334,7 @@ def hash_device_id(device_hash: str, salt: str) -> str:
             "hash_salt boş veya örnek değer olamaz; config.toml dosyasına özel bir değer yazın."
         )
     return hmac.new(
-        salt.encode("utf-8"), device_hash.encode("utf-8"), hashlib.sha256
+        salt.encode("utf-8"), device_hash if isinstance(device_hash, bytes) else device_hash.encode("utf-8"), hashlib.sha256
     ).hexdigest()
 
 
@@ -358,6 +429,82 @@ def list_zones():
         for z in config.get("zones", [])
         if isinstance(z, str) and normalize_zone_name(z)
     ]
+
+
+@app.get("/api/public/measure/ping")
+def web_measure_ping(request: Request):
+    _web_measure_enabled()
+    _web_measure_rate_limit(request, "basic")
+    return {"ok": True}
+
+
+@app.get("/api/public/measure/down")
+def web_measure_down(request: Request, kb: int = Query(default=512, ge=1, le=2048)):
+    _web_measure_enabled()
+    _web_measure_rate_limit(request, "basic")
+    if not 1 <= kb <= 2048:
+        raise HTTPException(status_code=422, detail="kb 1 ile 2048 arasında olmalıdır.")
+    return Response(content=token_bytes(kb * 1024), media_type="application/octet-stream",
+                    headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/public/measure/up")
+async def web_measure_up(request: Request):
+    _web_measure_enabled()
+    _check_measure_origin(request)
+    _web_measure_rate_limit(request, "basic")
+    _check_measure_upload_length(request.headers.get("content-length"))
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Gövde 1 MB sınırını aşıyor.")
+    return JSONResponse({"bytes": total}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/public/measure/submit")
+def web_measure_submit(payload: WebMeasureSubmit, request: Request):
+    _web_measure_enabled()
+    _check_measure_origin(request)
+    _web_measure_rate_limit(request, "submit")
+    if payload.consent is not True:
+        raise HTTPException(status_code=422, detail="Açık rıza gereklidir.")
+    config = load_config()
+    allowed = [normalize_zone_name(item) for item in config.get("zones", []) if isinstance(item, str)]
+    from backend.public_api import _make_slugs
+    slug_map = _make_slugs(allowed)
+    zone = next((name for name, slug in slug_map.items() if slug == payload.zone), None)
+    if zone is None:
+        raise HTTPException(status_code=422, detail="Bilinmeyen bölge slug.")
+
+    client_ip = get_direct_client_ip(request)
+    confidence = 0.0
+    if config.get("dev_mode", False) and client_ip in ("127.0.0.1", "::1", "localhost", "testclient"):
+        confidence = 0.7
+    else:
+        try:
+            ip = ip_address(client_ip)
+            if any(ip in ip_network(cidr) for cidr in config.get("campus_ip_ranges", [])):
+                confidence = 0.7
+        except (ValueError, TypeError):
+            confidence = 0.0
+    if confidence == 0.0:
+        return {"kaydedildi": False, "dogrulandi": False}
+    building, floor = parse_building_floor(zone)
+    try:
+        device_hash = hash_device_id(token_bytes(16), config.get("hash_salt", ""))
+        get_store().insert_measurement({
+            "device_hash": device_hash, "source": "web", "ssid": None, "bssid": None,
+            "rssi_dbm": None, "rtt_ms": payload.rtt_ms, "loss_pct": payload.loss_pct,
+            "down_mbps": payload.down_mbps, "up_mbps": payload.up_mbps,
+            "building": building, "floor": floor, "zone": zone,
+            "campus_confidence": confidence, "is_verified": 1, "is_simulated": 0,
+            "timestamp": datetime.now(timezone.utc).isoformat(), "verification_method": "server",
+            "verification_note": None,
+        })
+    except Exception as error:
+        raise HTTPException(status_code=500, detail="Kayıt sırasında sunucu iç hatası oluştu.") from error
+    return {"kaydedildi": True, "dogrulandi": True}
 
 
 @app.post("/measurements", status_code=201)
