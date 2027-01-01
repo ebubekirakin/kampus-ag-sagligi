@@ -54,7 +54,8 @@
     return "İstek tamamlanamadı (" + status + ").";
   }
 
-  function _request(method, url, body) {
+  function _request(method, url, body, options) {
+    var opts = options || {};
     var headers = {};
     var upper = method.toUpperCase();
     if (body !== undefined) {
@@ -68,8 +69,10 @@
       credentials: "same-origin",
       headers: headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: opts.signal,
     })
       .catch(function () {
+        if (opts.signal && opts.signal.aborted) throw new DOMException("İstek iptal edildi.", "AbortError");
         var err = new Error("Sunucuya bağlanılamadı.");
         err.status = 0;
         throw err;
@@ -84,6 +87,7 @@
             if (!resp.ok) {
               var err = new Error(data.detail || _errorMessage(resp.status));
               err.status = resp.status;
+              if (resp.status === 401 && typeof NN.api.on401 === "function") NN.api.on401();
               throw err;
             }
             return data;
@@ -93,14 +97,15 @@
 
   NN.el = el;
   NN.api = {
-    get: function (url) {
-      return _request("GET", url);
+    on401: null,
+    get: function (url, options) {
+      return _request("GET", url, undefined, options);
     },
-    post: function (url, body) {
-      return _request("POST", url, body);
+    post: function (url, body, options) {
+      return _request("POST", url, body, options);
     },
-    patch: function (url, body) {
-      return _request("PATCH", url, body);
+    patch: function (url, body, options) {
+      return _request("PATCH", url, body, options);
     },
   };
 

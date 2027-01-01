@@ -11,6 +11,7 @@
   const nav = document.getElementById("admin-nav");
   const routes = [["genel", "Genel bakış"], ["sorunlar", "Sorunlar"], ["trendler", "Trendler"], ["kalite", "Veri kalitesi"], ["yzrapor", "Yapay zekâ raporu"]];
   function loggedOut(message) { csrfToken = ""; adminPanel.classList.add("hidden"); loginPanel.classList.remove("hidden"); error.textContent = message || ""; }
+  NN.api.on401 = () => loggedOut("Oturum süresi doldu, tekrar giriş yap.");
   function showRoute() {
     const route = (location.hash || "#/genel").slice(2) || "genel";
     nav.replaceChildren();
