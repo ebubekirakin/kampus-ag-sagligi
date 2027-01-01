@@ -153,6 +153,15 @@ def test_admin_data_type_badge_uses_readable_labels():
     assert 'data.veri_turu === "real" ? "Gerçek veri"' in source
 
 
+def test_admin_navigation_has_dark_surface_active_state_and_focus():
+    css = (BASE_DIR / "web" / "assets" / "app.css").read_text(encoding="utf-8")
+    assert ".tema-yonetim .admin-nav" in css and "background: #0f172a" in css
+    assert '.admin-nav a[aria-current="page"] { background: #312e81' in css
+    assert ".tema-yonetim .admin-nav a:focus-visible" in css
+    assert "overflow-x: auto" in css
+    assert "text-decoration: none" in css
+
+
 def test_issue_status_persists_across_cache_refresh_and_filters(admin_data_env):
     _cfg_path, _store, _config = admin_data_env
     session = {"username": "admin1", "csrf_token": "tok"}
