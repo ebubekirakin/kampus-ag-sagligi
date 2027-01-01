@@ -65,3 +65,9 @@ def test_kesfet_status_label_comes_from_api_and_no_data_label_is_conditional():
     assert 'className: "rozet " + campusStatus' in source
     assert 'textContent: spot.etiket' not in source  # rozet(spot) API durum/etiket alanlarını kullanır.
     assert 'zone.etiket || "Veri yetersiz"' in source
+
+
+def test_programmatic_main_focus_is_hidden_and_keyboard_focus_remains():
+    css = (BASE_DIR / "web" / "assets" / "app.css").read_text(encoding="utf-8")
+    assert re.search(r"main:focus\s*\{\s*outline:\s*none;\s*\}", css)
+    assert re.search(r":focus-visible\s*\{\s*outline:\s*3px solid", css)
