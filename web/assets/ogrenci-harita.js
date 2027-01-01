@@ -1,8 +1,10 @@
 (function (global) {
   "use strict";
   var NN = global.NN;
-  NN.harita = { render: function (root) {
-    NN.api.get("/api/public/campus-map").then(function (data) {
+  NN.harita = { render: function (root, signal) {
+    while (root.firstChild) root.removeChild(root.firstChild);
+    root.appendChild(NN.yukleniyor("Kampüs planı yükleniyor…"));
+    NN.api.get("/api/public/campus-map", { signal: signal }).then(function (data) {
       while (root.firstChild) root.removeChild(root.firstChild);
       if (!data || !data.binalar || !data.binalar.length) { root.appendChild(NN.bos("Kampüs planında gösterilecek veri yok.")); return; }
       var selected = NN.el("section", { className: "kart yigin", "aria-live": "polite" });
@@ -17,7 +19,11 @@
       root.appendChild(selected);
       root.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Renk açıklaması: İyi · Orta · Zayıf · Veri yetersiz" }));
       root.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Şematik plan, ölçeksiz" }));
-    }).catch(function () { root.appendChild(NN.bos("Kampüs planı yüklenemedi.")); });
+    }).catch(function (error) {
+      if (error && error.name === "AbortError") return;
+      while (root.firstChild) root.removeChild(root.firstChild);
+      root.appendChild(NN.bos("Kampüs planı yüklenemedi."));
+    });
   }};
   global.NN = NN;
 })(window);

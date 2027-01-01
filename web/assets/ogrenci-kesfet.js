@@ -49,13 +49,15 @@
     while (node.firstChild) node.removeChild(node.firstChild);
   }
 
-  function render(container, signal) {
+  function render(container, signal, summaryPromise) {
+    clear(container);
     var heading = NN.el("h2", { textContent: "Kampüste internet nerede iyi?" });
     container.appendChild(heading);
     var summaryBox = NN.el("section", { className: "kart yigin" }, NN.yukleniyor("Kampüs özeti yükleniyor…"));
     var bestBox = NN.el("section", { className: "kart yigin", "aria-labelledby": "en-iyi-baslik" },
       NN.el("h2", { id: "en-iyi-baslik", textContent: "Şu an en iyi nokta" }));
     var zoneBox = NN.el("section", { className: "yigin" });
+    zoneBox.appendChild(NN.yukleniyor("Bölgeler yükleniyor…"));
     container.appendChild(summaryBox);
     container.appendChild(bestBox);
     container.appendChild(NN.el("h2", { textContent: "Bölgeler" }));
@@ -72,7 +74,7 @@
     container.appendChild(zoneBox);
 
     Promise.all([
-      NN.api.get("/api/public/summary", { signal: signal }),
+      summaryPromise || NN.api.get("/api/public/summary", { signal: signal }),
       NN.api.get("/api/public/zones", { signal: signal })
     ]).then(function (results) {
       var summary = results[0] || {};
@@ -83,7 +85,13 @@
       summaryBox.appendChild(NN.el("div", { className: "satir-sar" }, NN.grafik.halka(summary.kampus_skoru, summary.kampus_skoru == null ? "veri-yok" : ""), insights));
       window._nnZones = zones;
       drawZones(zoneBox, zones);
-    }).catch(function () { clear(summaryBox); summaryBox.appendChild(NN.bos("Kampüs özeti yüklenemedi.")); });
+    }).catch(function (error) {
+      if (error && error.name === "AbortError") return;
+      clear(summaryBox);
+      summaryBox.appendChild(NN.bos("Kampüs özeti yüklenemedi."));
+      clear(zoneBox);
+      zoneBox.appendChild(NN.bos("Bölgeler yüklenemedi."));
+    });
 
     var controls = NN.el("div", { className: "satir-sar" });
     [ ["weekday", "Hafta içi"], ["weekend", "Hafta sonu"] ].forEach(function (item) {
@@ -105,7 +113,12 @@
           bestBox.appendChild(rozet(spot));
           bestBox.appendChild(NN.el("p", { textContent: "Skor: " + Number(spot.skor).toFixed(1) + " · Tahmini gecikme: " + spot.tahmini_gecikme_ms + " ms" }));
           bestBox.appendChild(NN.el("a", { className: "dugme-ikincil", href: "#/bolge/" + encodeURIComponent(spot.slug), textContent: "Detay" }));
-        }).catch(function () { bestBox.appendChild(NN.bos("Öneri şu anda yüklenemiyor.")); });
+        }).catch(function (error) {
+          if (error && error.name === "AbortError") return;
+          while (bestBox.children.length > 1) bestBox.removeChild(bestBox.lastChild);
+          bestBox.appendChild(controls);
+          bestBox.appendChild(NN.bos("Öneri şu anda yüklenemiyor."));
+        });
     }
     loadBest();
   }

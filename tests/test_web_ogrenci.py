@@ -41,3 +41,18 @@ def test_student_routes_and_assets_exist():
     if node:
         proc = subprocess.run([node, "--check", str(BASE_DIR / "web" / "assets" / "ogrenci.js")], capture_output=True, text=True)
         assert proc.returncode == 0, proc.stderr
+
+
+def test_student_pages_resolve_loading_and_data_badge_state():
+    assets = BASE_DIR / "web" / "assets"
+    source = (assets / "ogrenci.js").read_text(encoding="utf-8")
+    assert '"/api/public/summary"' in source
+    assert '"loading"' in source and '"error"' in source
+    assert "Veri türü alınamadı" in source
+    assert "NN.kesfet.render(govde, signal, summaryPromise)" in source
+    for name, marker in (("ogrenci-kesfet.js", "clear(container);"),
+                         ("ogrenci-harita.js", "Kampüs planı yükleniyor"),
+                         ("ogrenci-bolge.js", "Bölge bilgisi yükleniyor")):
+        text = (assets / name).read_text(encoding="utf-8")
+        assert marker in text
+        assert "AbortError" in text or name == "ogrenci-kesfet.js"

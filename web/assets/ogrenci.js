@@ -39,7 +39,15 @@
     var rozet = document.getElementById("veri-rozet");
     var aciklama = document.getElementById("veri-aciklama");
     if (!rozet || !aciklama) return;
-    if (veriTuru === "simulated") {
+    if (veriTuru === "loading") {
+      rozet.className = "rozet veri-yok";
+      rozet.textContent = "Yükleniyor";
+      aciklama.textContent = "";
+    } else if (veriTuru === "error") {
+      rozet.className = "rozet veri-yok";
+      rozet.textContent = "Veri türü alınamadı";
+      aciklama.textContent = "";
+    } else if (veriTuru === "simulated") {
       rozet.className = "rozet orta";
       rozet.textContent = "SİMÜLE VERİ";
       aciklama.textContent = "Bu ekran örnek amaçlı simüle kampüs verisiyle çalışır.";
@@ -49,7 +57,7 @@
       aciklama.textContent = "";
     } else {
       rozet.className = "rozet veri-yok";
-      rozet.textContent = "Veri yok";
+      rozet.textContent = "Veri türü alınamadı";
       aciklama.textContent = "";
     }
   }
@@ -133,35 +141,47 @@
 
     if (!govde) return;
     _temizle(govde);
+    _guncelleRozet("loading");
+    var summaryPromise = _fetchJson("/api/public/summary", signal)
+      .then(function (data) {
+        if (!signal.aborted) _guncelleRozet(data && data.veri_turu);
+        return data;
+      })
+      .catch(function (err) {
+        if (!err || err.name !== "AbortError") _guncelleRozet("error");
+        throw err;
+      });
 
     if (rota.ad === "bulunamadi") {
+      summaryPromise.catch(function () {});
       govde.appendChild(NN.bos("Sayfa bulunamadı."));
       return;
     }
 
     if (rota.ad === "gizlilik") {
+      summaryPromise.catch(function () {});
       govde.appendChild(_gizlilikIcerigi());
       return;
     }
 
     if (rota.ad === "harita") {
-      NN.harita.render(govde);
+      summaryPromise.catch(function () {});
+      NN.harita.render(govde, signal);
       return;
     }
 
-    govde.appendChild(NN.yukleniyor("Yükleniyor..."));
-
     if (rota.ad === "bolge") {
-      NN.bolge.render(govde, rota.slug);
+      summaryPromise.catch(function () {});
+      NN.bolge.render(govde, rota.slug, signal);
       return;
     }
 
     if (rota.ad === "kesfet" && NN.kesfet && typeof NN.kesfet.render === "function") {
-      NN.kesfet.render(govde, signal);
+      NN.kesfet.render(govde, signal, summaryPromise);
       return;
     }
 
-    _fetchJson("/api/public/summary", signal)
+    summaryPromise
       .then(function (data) {
         _temizle(govde);
         _guncelleRozet(data && data.veri_turu);

@@ -1,8 +1,10 @@
 (function (global) {
   "use strict";
   var NN = global.NN;
-  NN.bolge = { render: function (root, slug) {
-    NN.api.get("/api/public/zones/" + encodeURIComponent(slug)).then(function (data) {
+  NN.bolge = { render: function (root, slug, signal) {
+    while (root.firstChild) root.removeChild(root.firstChild);
+    root.appendChild(NN.yukleniyor("Bölge bilgisi yükleniyor…"));
+    NN.api.get("/api/public/zones/" + encodeURIComponent(slug), { signal: signal }).then(function (data) {
       while (root.firstChild) root.removeChild(root.firstChild);
       if (data.durum === "veri-yok") { root.appendChild(NN.bos("Veri yetersiz")); return; }
       root.appendChild(NN.el("h2", { textContent: data.ad }));
@@ -23,7 +25,11 @@
       root.appendChild(group); root.appendChild(chart); draw();
       [["Gecikme", data.medyan_gecikme_ms, " ms"], ["İndirme", data.medyan_indirme_mbps, " Mbps"], ["Sinyal", data.medyan_sinyal_dbm, " dBm"]].forEach(function (item) { root.appendChild(NN.el("section", { className: "kart", textContent: item[0] + ": " + (item[1] == null ? "—" : item[1] + item[2]) })); });
       root.appendChild(NN.el("a", { href: "#/kesfet", textContent: "Geri" }));
-    }).catch(function (error) { root.appendChild(NN.bos(error && error.status === 404 ? "Bölge bulunamadı" : "Bölge yüklenemedi.")); });
+    }).catch(function (error) {
+      if (error && error.name === "AbortError") return;
+      while (root.firstChild) root.removeChild(root.firstChild);
+      root.appendChild(NN.bos(error && error.status === 404 ? "Bölge bulunamadı" : "Bölge yüklenemedi."));
+    });
   }};
   global.NN = NN;
 })(window);
