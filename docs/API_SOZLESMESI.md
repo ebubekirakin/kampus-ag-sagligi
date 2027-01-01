@@ -154,6 +154,8 @@ Gövde: `{"status": "acik" | "inceleniyor" | "cozuldu", "note": "..." }`. `X-CSR
 
 Seçilen bölge için hafta içi/hafta sonu saatlik medyanları, son `days` (1–30) günlük seriyi ve tahmin MAE karşılaştırmasını döner. Bilinmeyen bölge `404`, geçersiz parametre `422` döner.
 
+`metric=latency` için `tahmin`, `gercek` ve `tahmin` adlı 24 elemanlı saat dizileri ile ortak dolu saatlerdeki MAE değerini içerir. Yeterli veri yoksa dizi değerleri `null`, MAE `null` olur. `loss` ve `download` için `tahmin: null` döner.
+
 ## `GET /api/admin/aps`
 
 AP takma adı bazında medyan paket kaybı, örnek sayısı, yapılandırılmış kayıp eşiği ve bölge slug'ını döner.

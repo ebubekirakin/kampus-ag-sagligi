@@ -177,6 +177,19 @@ def test_trends_validation(admin_data_env):
     assert err.value.status_code == 404
 
 
+def test_trends_forecast_shape_and_non_latency_is_null(admin_data_env):
+    _config_path, _store, config = admin_data_env
+    session = {"username": "admin1"}
+    slug = admin_api._get_snapshot(config)["slugs"][config["zones"][0]]
+    latency = admin_api.admin_trends(zone=slug, metric="latency", days=14, _session=session)
+    assert latency["tahmin"] is not None
+    assert len(latency["tahmin"]["gercek"]) == 24
+    assert len(latency["tahmin"]["tahmin"]) == 24
+    assert "mae" in latency["tahmin"]
+    loss = admin_api.admin_trends(zone=slug, metric="loss", days=14, _session=session)
+    assert loss["tahmin"] is None
+
+
 def test_data_quality_exact_counts(tmp_path: Path, monkeypatch):
     admin_api.clear_admin_memory()
     db_path = tmp_path / "dq.db"

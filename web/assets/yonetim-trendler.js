@@ -26,8 +26,8 @@
         charts.appendChild(daily.length ? NN.grafik.cizgi([{ etiket: "Günlük medyan", degerler: daily.map(function (x) { return x.deger; }) }], { baslik: "Günlük medyan · " + unit }) : NN.bos("Günlük veri yok."));
         charts.appendChild(NN.el("h2", { textContent: "Gerçek ve tahmin karşılaştırması" }));
         var forecast = data.tahmin;
-        charts.appendChild(forecast ? NN.grafik.cizgi([{ etiket: "Gerçek", degerler: (forecast.gercek || []).map(function (x) { return x.deger; }) }, { etiket: "Tahmin", degerler: (forecast.tahmin || []).map(function (x) { return x.deger; }) }], { baslik: "Gerçek / tahmin · " + unit }) : NN.bos("Tahmin verisi yok."));
-        charts.appendChild(NN.el("p", { textContent: "Ortalama mutlak hata: " + (forecast && forecast.mae != null ? forecast.mae + " " + unit : "veri yok") }));
+        charts.appendChild(metric !== "latency" ? NN.bos("Tahmin yalnızca gecikme için hesaplanır") : (!forecast || !forecast.gercek ? NN.bos("Yeterli veri yok") : NN.grafik.cizgi([{ etiket: "Gerçek", degerler: forecast.gercek }, { etiket: "Tahmin", degerler: forecast.tahmin }], { baslik: "Gerçek / tahmin · " + unit })));
+        if (metric === "latency" && forecast) charts.appendChild(NN.el("p", { textContent: "Ortalama mutlak hata: " + (forecast.mae == null ? "veri yok" : forecast.mae + " " + unit) }));
       }).catch(function () { charts.appendChild(NN.bos("Trend verisi yüklenemedi.")); });
     }
     NN.api.get("/api/public/zones").then(function (data) { (data || []).forEach(function (item) { selector.appendChild(NN.el("option", { value: item.slug, textContent: item.ad })); }); zone = data && data.length ? data[0].slug : ""; selector.value = zone; draw(); }).catch(function () { charts.appendChild(NN.bos("Bölge listesi yüklenemedi.")); });

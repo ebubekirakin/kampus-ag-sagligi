@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from analytics.anomaly import detect_anomalies
 from analytics.data import load_measurements
-from analytics.forecast import evaluate_forecast
+from analytics.forecast import evaluate_forecast, predict_seasonal_rtt
 from analytics.rules import calculate_zone_scores, diagnose_issues
 from analytics.summary import build_ap_alias_map, mask_issues_bssids
 from backend.auth import require_admin_csrf, require_admin_session
@@ -323,16 +323,23 @@ def admin_trends(
         ),
         None,
     )
-    forecast_out = (
-        {
-            "mevsimsel_mae_ms": forecast_item["mae_seasonal"],
-            "tek_medyan_mae_ms": forecast_item["mae_baseline"],
-            "test_ornek_sayisi": forecast_item["test_samples"],
-            "mevsimsel_daha_kotu": forecast_item["mae_seasonal"] > forecast_item["mae_baseline"],
-        }
-        if forecast_item
-        else None
-    )
+    forecast_out = None
+    if metric == "latency" and not frame.empty:
+        zone_rows = frame[(frame["zone"] == zone_name) & frame["rtt_ms"].notna()].copy()
+        last_day = zone_rows["day_str"].max() if not zone_rows.empty else None
+        if last_day:
+            final_day = pd.to_datetime(last_day)
+            test_rows = zone_rows[pd.to_datetime(zone_rows["day_str"]) >= final_day - pd.Timedelta(days=2)]
+            actual: list[float | None] = [None] * 24
+            predicted: list[float | None] = [None] * 24
+            for hour in range(24):
+                vals = test_rows[(test_rows["hour"] == hour) & (test_rows["is_weekend"] == False)]["rtt_ms"]
+                if len(vals) >= 3:
+                    actual[hour] = round(float(vals.median()), 2)
+                    estimate = predict_seasonal_rtt(frame, zone_name, False, hour)
+                    predicted[hour] = round(float(estimate), 2) if estimate is not None else None
+            pairs = [(a, p) for a, p in zip(actual, predicted) if a is not None and p is not None]
+            forecast_out = {"gercek": actual, "tahmin": predicted, "mae": round(sum(abs(a-p) for a,p in pairs) / len(pairs), 2) if pairs else None}
 
     return {
         "veri_turu": snap["veri_turu"],
