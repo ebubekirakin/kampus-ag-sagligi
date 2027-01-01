@@ -120,7 +120,11 @@
       NN.api.get("/api/public/best-spot?day=" + encodeURIComponent(gun) + "&hour=" + encodeURIComponent(saat), { signal: signal })
         .then(function (spot) {
           while (bestBox.children.length > 1) bestBox.removeChild(bestBox.lastChild);
-          if (!spot) { bestBox.appendChild(NN.bos("Bu saat için yeterli veri yok")); return; }
+          if (!spot) {
+            bestBox.appendChild(NN.bos("Bu saat için yeterli veri yok"));
+            bestBox.appendChild(NN.el("a", { className: "dugme-ikincil", href: "#/olc", textContent: "Bağlantımı ölç" }));
+            return;
+          }
           bestBox.appendChild(NN.el("div", { className: "satir-sar" },
             NN.el("p", { className: "kesfet-hero-baslik", textContent: spot.ad }),
             NN.el("span", { className: "kesfet-bolge-skor", textContent: Number(spot.skor).toFixed(1) }),
@@ -128,6 +132,7 @@
           ));
           bestBox.appendChild(NN.el("p", { textContent: "Tahmini gecikme: " + spot.tahmini_gecikme_ms + " ms" }));
           bestBox.appendChild(NN.el("a", { className: "dugme-ikincil kesfet-hero-detay", href: "#/bolge/" + encodeURIComponent(spot.slug), textContent: "Detay" }));
+          bestBox.appendChild(NN.el("a", { className: "dugme-ikincil", href: "#/olc", textContent: "Bağlantımı ölç" }));
         }).catch(function (error) {
           if (error && error.name === "AbortError") return;
           while (bestBox.children.length > 1) bestBox.removeChild(bestBox.lastChild);

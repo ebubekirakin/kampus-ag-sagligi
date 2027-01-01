@@ -188,4 +188,8 @@ def test_public_routes_are_get_only():
         "/api/public/zones/{slug}": {"GET"},
         "/api/public/campus-map": {"GET"},
         "/api/public/best-spot": {"GET"},
+        "/api/public/measure/ping": {"GET"},
+        "/api/public/measure/down": {"GET"},
+        "/api/public/measure/up": {"POST"},
+        "/api/public/measure/submit": {"POST"},
     }

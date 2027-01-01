@@ -85,6 +85,9 @@
     if (temiz === "/gizlilik") {
       return { ad: "gizlilik", baslik: "Gizlilik", nav: "gizlilik" };
     }
+    if (temiz === "/olc") {
+      return { ad: "olc", baslik: "Ölçüm", nav: "olc" };
+    }
     if (temiz.indexOf("/bolge/") === 0) {
       var slug = temiz.slice(7);
       if (SLUG_RE.test(slug)) {
@@ -178,6 +181,12 @@
 
     if (rota.ad === "kesfet" && NN.kesfet && typeof NN.kesfet.render === "function") {
       NN.kesfet.render(govde, signal, summaryPromise);
+      return;
+    }
+
+    if (rota.ad === "olc" && NN.olc && typeof NN.olc.render === "function") {
+      summaryPromise.catch(function () {});
+      NN.olc.render(govde, signal);
       return;
     }
 
