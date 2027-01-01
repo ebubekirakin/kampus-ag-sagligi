@@ -136,6 +136,17 @@ def test_admin_responses_have_no_private_identifiers(admin_data_env):
     assert overview["kpi"]["istatistiksel_sapma_sayisi"] == sum(1 for item in issues["sorunlar"] if item["durum"] == "acik" and item["onem"] == "dusuk")
 
 
+def test_faulty_ap_is_high_severity_and_uses_red_badge(admin_data_env):
+    _cfg_path, _store, _config = admin_data_env
+    issues = admin_api.admin_issues(None, {"username": "admin1", "csrf_token": "tok"})["sorunlar"]
+    faulty_ap = next(item for item in issues if item["tur"] == "Arızalı erişim noktası")
+    assert faulty_ap["onem"] == "yuksek"
+
+    source = (BASE_DIR / "web" / "assets" / "yonetim-sorunlar.js").read_text(encoding="utf-8")
+    assert 'yuksek: "zayif"' in source
+    assert 'yuksek: "Yüksek"' in source
+
+
 def test_issue_status_persists_across_cache_refresh_and_filters(admin_data_env):
     _cfg_path, _store, _config = admin_data_env
     session = {"username": "admin1", "csrf_token": "tok"}

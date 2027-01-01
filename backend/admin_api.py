@@ -97,8 +97,8 @@ def _build_admin_snapshot(config: dict) -> dict[str, Any]:
     base_issues: list[dict[str, Any]] = []
     for item in raw_issues:
         issue_type = str(item.get("type") or "")
-        severity = "yuksek" if issue_type == "faulty_ap" else "orta"
         tur = str(item.get("title") or issue_type)
+        severity = "yuksek" if issue_type == "faulty_ap" or tur.casefold() == "arızalı erişim noktası" else "orta"
         zone = normalize_zone_name(str(item.get("zone") or ""))
         ap_alias = item.get("bssid") or None
         time_window = str(item.get("time_window") or "")

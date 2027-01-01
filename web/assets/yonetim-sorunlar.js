@@ -3,6 +3,8 @@
   var NN = global.NN;
   var statuses = ["acik", "inceleniyor", "cozuldu"];
   var labels = { acik: "Açık", inceleniyor: "İnceleniyor", cozuldu: "Çözüldü" };
+  var severityLabels = { yuksek: "Yüksek", orta: "Orta", dusuk: "Düşük" };
+  var severityClasses = { yuksek: "zayif", orta: "orta", dusuk: "veri-yok" };
   function render(root, csrf, logout) {
     var filter = "acik";
     var issues = [];
@@ -20,7 +22,7 @@
       issues.forEach(function (item) { counts[item.durum] = (counts[item.durum] || 0) + 1; });
       Array.from(root.querySelectorAll(".chip")).forEach(function (button, index) { var key = ["acik", "inceleniyor", "cozuldu", "tumu"][index]; button.textContent = (labels[key] || "Tümü") + " (" + (key === "tumu" ? issues.length : counts[key]) + ")"; button.setAttribute("aria-pressed", String(filter === key)); });
       var grid = NN.el("div", { className: "admin-issue-table" });
-      shown.forEach(function (item) { var row = NN.el("button", { type: "button", className: "kart issue-row", textContent: "" }); row.appendChild(NN.el("span", { className: "rozet " + (item.onem === "yuksek" ? "zayif" : item.onem === "orta" ? "orta" : "veri-yok"), textContent: item.onem })); row.appendChild(NN.el("strong", { textContent: item.tur })); row.appendChild(NN.el("span", { textContent: item.bolge_adi })); row.appendChild(NN.el("span", { textContent: item.ap_takma_adi || "—" })); row.appendChild(NN.el("span", { textContent: item.zaman_penceresi || "—" })); row.appendChild(NN.el("span", { textContent: labels[item.durum] || item.durum })); row.addEventListener("click", function () { selected = item; edit(); }); grid.appendChild(row); });
+      shown.forEach(function (item) { var row = NN.el("button", { type: "button", className: "kart issue-row", textContent: "" }); row.appendChild(NN.el("span", { className: "rozet " + (severityClasses[item.onem] || "veri-yok"), textContent: severityLabels[item.onem] || "Bilinmeyen önem" })); row.appendChild(NN.el("strong", { textContent: item.tur })); row.appendChild(NN.el("span", { textContent: item.bolge_adi })); row.appendChild(NN.el("span", { textContent: item.ap_takma_adi || "—" })); row.appendChild(NN.el("span", { textContent: item.zaman_penceresi || "—" })); row.appendChild(NN.el("span", { textContent: labels[item.durum] || item.durum })); row.addEventListener("click", function () { selected = item; edit(); }); grid.appendChild(row); });
       table.appendChild(grid);
       if (!shown.length) table.appendChild(NN.bos("Bu durumda sorun yok."));
     }
