@@ -85,8 +85,7 @@
       var insights = NN.el("ul", { className: "yigin" });
       (summary.one_cikanlar || []).forEach(function (line) { insights.appendChild(NN.el("li", { textContent: String(line) })); });
       var campusStatusText = NN.el("div", { className: "yigin" },
-        NN.el("strong", { textContent: "Kampüs skoru" }),
-        NN.el("span", { className: "rozet " + campusStatus, textContent: campusLabel }));
+        NN.el("span", { className: "rozet " + campusStatus, textContent: "Kampüs skoru · " + campusLabel }));
       summaryBox.appendChild(NN.el("div", { className: "satir-sar" }, NN.grafik.halka(summary.kampus_skoru, campusStatus), campusStatusText, insights));
       window._nnZones = zones;
       drawZones(zoneBox, zones);
