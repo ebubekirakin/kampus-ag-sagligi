@@ -695,6 +695,29 @@ textarea {
     transform: none;
   }
 }
+
+/* Ortak ikon, iskelet ve geçiş görünümü */
+.nn-ikon { flex: 0 0 auto; vertical-align: middle; }
+.alt-nav a, .tema-yonetim .admin-nav a { gap: .45rem; }
+.bos-durum { display: flex; align-items: center; gap: .75rem; color: var(--nn-text-muted); }
+.bos-durum .nn-ikon { color: var(--nn-primary); }
+.yukleniyor { display: grid; gap: .65rem; }
+.iskelet-sekil { display: grid; gap: .45rem; }
+.iskelet-cizgi { display: block; height: 10px; border-radius: 6px; background: #cbd5e1; }
+.iskelet-sekil .iskelet-cizgi:last-child { width: 62%; }
+.iskelet-sekil.liste .iskelet-cizgi { height: 18px; width: 100%; }
+.iskelet-sekil.grafik { min-height: 90px; align-content: center; }
+.iskelet-sekil.grafik .iskelet-cizgi { height: 14px; }
+.kesfet-hero { position: relative; overflow: hidden; }
+.kesfet-hero > :not(.hero-siluet) { position: relative; z-index: 1; }
+.hero-siluet { position: absolute; right: 0; top: 0; width: min(38%, 240px); height: auto; color: #ffffff; opacity: .13; pointer-events: none; }
+.kart:hover, .dugme:hover, .dugme-ikincil:hover { box-shadow: var(--nn-shadow); }
+@media (prefers-reduced-motion: no-preference) {
+  .iskelet-cizgi { background: linear-gradient(90deg, #cbd5e1 25%, #e2e8f0 50%, #cbd5e1 75%); background-size: 200% 100%; animation: iskelet-parlama 1.4s ease-in-out infinite; }
+  #sayfa-govde > *, #admin-view > * { animation: sayfa-belirme 150ms ease-out; }
+  @keyframes iskelet-parlama { to { background-position: -200% 0; } }
+  @keyframes sayfa-belirme { from { opacity: .65; } to { opacity: 1; } }
+}
 .alt-nav a[hidden] { display: none !important; }
 
 /* Yüzeyler ve başlıklar için ortak görsel ayrıntılar */

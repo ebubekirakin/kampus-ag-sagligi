@@ -96,7 +96,11 @@
     function draw() {
       while (charts.firstChild) charts.removeChild(charts.firstChild);
       if (!zone) { charts.appendChild(NN.bos("Bölge verisi yok.")); return; }
+      var loading = NN.iskelet("grafik", "Trendler yükleniyor…");
+      charts.appendChild(loading);
       NN.api.get("/api/admin/trends?zone=" + encodeURIComponent(zone) + "&metric=" + encodeURIComponent(metric) + "&days=" + days).then(function (data) {
+        if (loading.parentNode !== charts) return;
+        charts.removeChild(loading);
         var unit = metric === "latency" ? "ms" : metric === "loss" ? "%" : "Mbps";
         var zoneName = (selector.selectedOptions[0] || {}).textContent || zone;
         var hourlySection = chartSection(charts, zoneName + (metric === "latency" ? " gün içinde ne zaman yavaşlıyor?" : " gün içinde nasıl değişiyor?"), metric === "latency" ? "Çizgi ne kadar yukarıdaysa bağlantı o kadar yavaş." : "Saatlere göre ölçümlerin ortanca değerini gösterir.");
@@ -137,7 +141,11 @@
           forecastSection.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Bu değer saatlik medyanları karşılaştırır. Analiz ve yapay zekâ raporundaki hata tek tek ölçümler üzerinden hesaplanır." }));
           addSummary(forecastSection, forecast.mae == null ? "" : validHours + " saat karşılaştırıldı; ortalama mutlak hata " + forecast.mae + " ms.");
         }
-      }).catch(function () { charts.appendChild(NN.bos("Trend verisi yüklenemedi.")); });
+      }).catch(function () {
+        if (loading.parentNode !== charts) return;
+        charts.removeChild(loading);
+        charts.appendChild(NN.bos("Trend verisi yüklenemedi."));
+      });
     }
     NN.api.get("/api/public/zones").then(function (data) { (data || []).forEach(function (item) { selector.appendChild(NN.el("option", { value: item.slug, textContent: item.ad })); }); zone = data && data.length ? data[0].slug : ""; selector.value = zone; draw(); }).catch(function () { charts.appendChild(NN.bos("Bölge listesi yüklenemedi.")); });
     selector.addEventListener("change", function () { zone = selector.value; draw(); });

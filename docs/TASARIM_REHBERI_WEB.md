@@ -32,3 +32,12 @@
 - Dokunma hedefleri en az `44px`, `:focus-visible` halkası görünür, `prefers-reduced-motion` destekli, temel yazı `14px` (ikincil notlar `12px`).
 - Hiçbir JS dosyasında `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, `eval`, `new Function` veya dizge tabanlı `setTimeout`/`setInterval` kullanılmaz.
 - Satır içi `<script>`, `<style>` ve `onclick` öznitelikleri yasaktır; dış kaynak adresi yoktur.
+
+## İkonlar ve durum görünümleri
+
+- `NN.ikon(ad, boyut)` çizgi ikonları üretir. Adlar `wifi`, `konum`, `uyari`, `saat`, `bina`, `kalkan`, `cikis`, `liste`, `grafik` olur.
+- İkonlar metinle birlikte kullanılır ve yardımcı teknolojilerden gizlenir.
+- `NN.iskelet(tür, mesaj)` için kart, liste veya grafik türü seçilir.
+- İskelet hareketi yalnızca hareket azaltma tercihi yoksa çalışır.
+- `NN.bos(mesaj)` açıklayıcı metni küçük bir ikonla gösterir.
+- Dekoratif silüetler metnin okunabilirliğini korur.
