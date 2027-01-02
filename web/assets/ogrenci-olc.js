@@ -56,6 +56,7 @@
   async function runMeasurements(signal, update) {
     var latencies = [];
     var failed = 0;
+    if (update) update(0, null);
     for (var index = 0; index < PING_COUNT; index += 1) {
       var started = performance.now();
       try {
@@ -69,11 +70,13 @@
     }
     if (update) update(0, latencies.length > 0);
 
+    if (update) update(1, null);
     var downStart = performance.now();
     var downData = await request("/api/public/measure/down?kb=" + DOWNLOAD_KB, {}, signal, "arrayBuffer");
     var downMs = performance.now() - downStart;
     if (update) update(1, true);
 
+    if (update) update(2, null);
     var uploadBody = new Uint8Array(UPLOAD_BYTES);
     var upStart = performance.now();
     await request("/api/public/measure/up", {
@@ -128,16 +131,20 @@
   function progressList() {
     var names = ["Gecikme", "İndirme", "Yükleme"];
     var list = NN.el("ol", { className: "olc-adimlar", "aria-label": "Ölçüm adımları" });
-    var items = names.map(function (name) {
-      var item = NN.el("li", { className: "olc-adim", textContent: name + " — bekliyor" });
+    var items = names.map(function (name, index) {
+      var item = NN.el("li", { className: "olc-adim" }, NN.grafik.adimHalka(index + 1, "bekliyor"),
+        NN.el("span", { textContent: name + " — bekliyor" }));
       list.appendChild(item);
       return item;
     });
     return {
       element: list,
       update: function (index, ok) {
-        items[index].className = ok ? "olc-adim tamam" : "olc-adim hata";
-        items[index].textContent = (ok ? "✓ " : "! ") + names[index] + (ok ? " — tamamlandı" : " — ölçüm alınamadı");
+        var state = ok == null ? "aktif" : ok ? "tamam" : "hata";
+        items[index].className = "olc-adim " + state;
+        while (items[index].firstChild) items[index].removeChild(items[index].firstChild);
+        items[index].appendChild(NN.grafik.adimHalka(index + 1, state));
+        items[index].appendChild(NN.el("span", { textContent: names[index] + (state === "aktif" ? " — ölçülüyor" : ok ? " — tamamlandı" : " — ölçüm alınamadı") }));
       },
     };
   }
@@ -168,7 +175,8 @@
         NN.el("strong", { textContent: result.rtt_ms == null ? "—" : result.rtt_ms.toFixed(1) }),
         NN.el("span", { textContent: "ms sunucuya gecikme" })
       ),
-      barBox
+      barBox,
+      NN.grafik && NN.grafik.gecikmeSkalasi ? NN.grafik.gecikmeSkalasi(result.rtt_ms) : null
     ));
     var comparison = zone && zone.medyan_gecikme_ms != null
       ? "Bölge ortalaması " + Number(zone.medyan_gecikme_ms).toFixed(1) + " ms"

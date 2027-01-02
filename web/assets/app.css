@@ -387,6 +387,15 @@ textarea {
 .saat-seridi-svg { display: block; width: 100%; height: auto; }
 .saat-seridi p { margin: 0; }
 .saat-seridi-ozet { font-size: .875rem; font-weight: 600; }
+.adim-halka { width: 44px; height: 44px; flex: 0 0 44px; }
+.olc-adim { display: flex; align-items: center; gap: .5rem; }
+.olc-adim.aktif { background: #f0fdfa; color: #115e59; }
+.gecikme-skala { min-width: 0; grid-column: 1 / -1; }
+.gecikme-skala-svg { display: block; width: 100%; height: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .adim-halka.aktif .adim-halka-cizgi { transform-origin: center; animation: adim-donus 1.4s linear infinite; }
+  @keyframes adim-donus { to { transform: rotate(360deg); } }
+}
 .kesfet-saat { background: #ffffff; color: var(--nn-text); border-radius: 12px; padding: .5rem; }
 .kesfet-saat:empty { display: none; }
 .kampus-lejant-ogesi { display: inline-flex; align-items: center; gap: .4rem; }

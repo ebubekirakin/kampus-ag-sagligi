@@ -344,6 +344,36 @@
     return wrap;
   }
 
+  function adimHalka(number, state) {
+    var svg = svgEl("svg", { viewBox: "0 0 48 48", class: "adim-halka " + state, "aria-hidden": "true" });
+    svg.appendChild(svgEl("circle", { cx: 24, cy: 24, r: 19, fill: "none", stroke: "#cbd5e1", "stroke-width": 4 }));
+    if (state === "aktif" || state === "tamam") {
+      svg.appendChild(svgEl("circle", { cx: 24, cy: 24, r: 19, fill: "none", stroke: state === "tamam" ? "#15803d" : "#0f766e", "stroke-width": 4, "stroke-linecap": "round", "stroke-dasharray": state === "aktif" ? "65 120" : "120 120", class: "adim-halka-cizgi" }));
+    }
+    svg.appendChild(svgEl("text", { x: 24, y: 29, "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: "#0f172a" }, state === "tamam" ? "✓" : String(number)));
+    return svg;
+  }
+
+  function gecikmeSkalasi(value) {
+    var bounds = NN.saatEsikleri, max = bounds.yogun * 2, left = 12, span = 336;
+    function x(v) { return left + Math.max(0, Math.min(max, v)) / max * span; }
+    var svg = svgEl("svg", { viewBox: "0 0 360 65", class: "gecikme-skala-svg", role: "img", "aria-label": value == null ? "Gecikme ölçülemedi" : "Gecikme " + value + " milisaniye" });
+    [[0, bounds.rahat, "#86efac"], [bounds.rahat, bounds.yogun, "#fcd34d"], [bounds.yogun, max, "#fca5a5"]].forEach(function (part) {
+      svg.appendChild(svgEl("rect", { x: x(part[0]), y: 23, width: x(part[1]) - x(part[0]), height: 12, fill: part[2] }));
+    });
+    [0, bounds.rahat, bounds.yogun, max].forEach(function (tick) {
+      svg.appendChild(svgEl("text", { x: x(tick), y: 51, "text-anchor": tick === 0 ? "start" : tick === max ? "end" : "middle", "font-size": 10, fill: "#334155" }, tick + (tick === max ? "+ ms" : "")));
+    });
+    if (value != null && Number.isFinite(Number(value))) {
+      var px = x(Number(value));
+      var marker = svgEl("path", { d: "M" + (px - 5) + " 14 L" + (px + 5) + " 14 L" + px + " 22 Z", fill: "#0f172a" });
+      marker.appendChild(svgEl("title", {}, value + " ms"));
+      svg.appendChild(marker);
+    }
+    return NN.el("div", { className: "gecikme-skala" }, svg,
+      NN.el("p", { className: "ikincil-not", textContent: "Rahat · Orta · Yoğun" }));
+  }
+
   var sectionId = 0;
   var heatStops = [[0, [220, 38, 38]], [45, [249, 115, 22]], [60, [250, 204, 21]], [78, [74, 222, 128]], [100, [22, 163, 74]]];
 
@@ -449,6 +479,8 @@
     binaKesit: binaKesit,
     saatSeridi: saatSeridi,
     saatSeridiOzeti: saatSeridiOzeti,
+    adimHalka: adimHalka,
+    gecikmeSkalasi: gecikmeSkalasi,
   };
   global.NN = NN;
 })(typeof window !== "undefined" ? window : globalThis);
