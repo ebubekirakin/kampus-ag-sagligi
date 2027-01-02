@@ -139,9 +139,12 @@
         }
       }).catch(function () {});
     }
+    var bestRequest = 0;
     function loadBest() {
+      var requestId = ++bestRequest;
       NN.api.get("/api/public/best-spot?day=" + encodeURIComponent(gun) + "&hour=" + encodeURIComponent(saat), { signal: signal })
         .then(function (spot) {
+          if (requestId !== bestRequest || (signal && signal.aborted)) return;
           while (bestBox.children.length > 1) bestBox.removeChild(bestBox.lastChild);
           if (!spot) {
             bestBox.appendChild(NN.bos("Bu saat için yeterli veri yok"));
@@ -154,10 +157,18 @@
             rozet(spot)
           ));
           bestBox.appendChild(NN.el("p", { textContent: "Tahmini gecikme: " + spot.tahmini_gecikme_ms + " ms" }));
+          var strip = NN.el("div", { className: "kesfet-saat" });
+          bestBox.appendChild(strip);
+          var selectedDay = gun === "weekday" ? "hafta_ici" : "hafta_sonu";
+          NN.api.get("/api/public/zones/" + encodeURIComponent(spot.slug), { signal: signal }).then(function (detail) {
+            if (requestId !== bestRequest || (signal && signal.aborted)) return;
+            var now = new Date(), today = now.getDay() === 0 || now.getDay() === 6 ? "hafta_sonu" : "hafta_ici";
+            strip.appendChild(NN.grafik.saatSeridi((detail.saatlik_medyan_gecikme_ms || {})[selectedDay] || [], { kucuk: true, simdi: today === selectedDay ? now.getHours() : null }));
+          }).catch(function () {});
           bestBox.appendChild(NN.el("a", { className: "dugme-ikincil kesfet-hero-detay", href: "#/bolge/" + encodeURIComponent(spot.slug), textContent: "Detay" }));
           addMeasureLink();
         }).catch(function (error) {
-          if (error && error.name === "AbortError") return;
+          if (requestId !== bestRequest || (error && error.name === "AbortError")) return;
           while (bestBox.children.length > 1) bestBox.removeChild(bestBox.lastChild);
           bestBox.appendChild(NN.bos("Öneri şu anda yüklenemiyor."));
         });

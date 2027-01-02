@@ -387,6 +387,8 @@ textarea {
 .saat-seridi-svg { display: block; width: 100%; height: auto; }
 .saat-seridi p { margin: 0; }
 .saat-seridi-ozet { font-size: .875rem; font-weight: 600; }
+.kesfet-saat { background: #ffffff; color: var(--nn-text); border-radius: 12px; padding: .5rem; }
+.kesfet-saat:empty { display: none; }
 .kampus-lejant-ogesi { display: inline-flex; align-items: center; gap: .4rem; }
 .kampus-renk-kare { width: 16px; height: 16px; border: 1px solid; border-radius: 3px; }
 .tema-yonetim .admin-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; }
