@@ -509,7 +509,8 @@
         var area = zone.alan || zone.ad;
         lines(area, Math.max(10, Math.floor(roomWidth / 7))).forEach(function (line, index) { label(group, cx, y + 18 + index * 13, line, 11, "600"); });
         label(group, cx, y + 61, measured ? Number(zone.skor).toFixed(0) : "—", 23, "700");
-        label(group, cx, y + 82, measured ? (zone.etiket || "Veri yok") : "Ölçüm yok", 12, "600");
+        var roomLabel = zone.etiket || (NN.durum ? NN.durum(zone.skor, zone.durum).etiket : "");
+        label(group, cx, y + 82, measured ? roomLabel : "Ölçüm yok", 12, "600");
         function select() {
           if (selection.active) { selection.active.border.setAttribute("stroke-width", "1"); selection.active.border.setAttribute("stroke", "#64748b"); selection.active.group.setAttribute("aria-pressed", "false"); }
           border.setAttribute("stroke", "#0f172a"); border.setAttribute("stroke-width", "4"); group.setAttribute("aria-pressed", "true");

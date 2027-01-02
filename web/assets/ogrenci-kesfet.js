@@ -73,6 +73,9 @@
     var controls = NN.el("div", { className: "kesfet-secici-serit" });
     container.appendChild(controls);
     container.appendChild(summaryBox);
+    var guide = NN.el("section", { className: "kart demo-rehber yigin" });
+    guide.hidden = true;
+    container.appendChild(guide);
     var updateStatus = NN.el("p", { className: "ikincil-not", role: "status" });
     container.appendChild(updateStatus);
     container.appendChild(NN.el("h2", { textContent: "Bölgeler" }));
@@ -92,6 +95,17 @@
       if (signal && signal.aborted) return;
       var summary = results[0] || {};
       var zones = Array.isArray(results[1]) ? results[1] : [];
+      guide.hidden = summary.veri_turu !== "simulated";
+      if (!guide.hidden) {
+        clear(guide);
+        guide.appendChild(NN.el("h2", { textContent: "Jüri gösterim turu" }));
+        guide.appendChild(NN.el("p", { textContent: "Bu görünüm örnek simüle verilerden oluşur. Haritayı inceleyin, yerel ölçüm akışını deneyin ve yönetici özetine geçin." }));
+        var links = NN.el("div", { className: "demo-rehber-baglar" });
+        [["konum", "Haritayı aç", "#/harita"], ["saat", "Ölçümü dene", "#/olc"], ["grafik", "Yönetici ekranı", "/yonetim"]].forEach(function (item) {
+          links.appendChild(NN.el("a", { className: "dugme-ikincil", href: item[2] }, NN.ikon(item[0], 18), NN.el("span", { textContent: item[1] })));
+        });
+        guide.appendChild(links);
+      }
       clear(summaryBox);
       var campusStatus = summary.kampus_durum || "veri-yok";
       var campusLabel = campusStatus === "veri-yok" ? "Veri yok" : summary.kampus_etiket;
@@ -126,8 +140,13 @@
       });
     }, signal);
 
+    var today = new Date(), todayKind = today.getDay() === 0 || today.getDay() === 6 ? "weekend" : "weekday";
     [ ["weekday", "Hafta içi"], ["weekend", "Hafta sonu"] ].forEach(function (item) {
-      controls.appendChild(NN.el("button", { type: "button", className: "chip", "aria-pressed": String(gun === item[0]), textContent: item[1], onClick: function () { gun = item[0]; loadBest(); } }));
+      controls.appendChild(NN.el("button", { type: "button", className: "chip", "data-day": item[0], "aria-pressed": String(gun === item[0]), textContent: item[1] + (item[0] === todayKind ? " · Bugün" : ""), onClick: function () {
+        gun = item[0];
+        Array.from(controls.querySelectorAll("[data-day]")).forEach(function (button) { button.setAttribute("aria-pressed", String(button.getAttribute("data-day") === gun)); });
+        loadBest();
+      } }));
     });
     var hour = NN.el("select", { "aria-label": "Saat seçimi" });
     for (var h = 0; h < 24; h += 1) hour.appendChild(NN.el("option", { value: String(h), textContent: String(h).padStart(2, "0") + ":00" }));
@@ -135,11 +154,9 @@
     hour.addEventListener("change", function () { saat = Number(hour.value); loadBest(); });
     controls.appendChild(hour);
     function addMeasureLink() {
-      Promise.resolve(summaryPromise).then(function (summary) {
-        if ((!signal || !signal.aborted) && summary && summary.web_olcum_acik) {
-          bestBox.appendChild(NN.el("a", { className: "dugme-ikincil", href: "#/olc", textContent: "Bağlantımı ölç" }));
-        }
-      }).catch(function () {});
+      if (!signal || !signal.aborted) {
+        bestBox.appendChild(NN.el("a", { className: "dugme-ikincil", href: "#/olc", textContent: "Bağlantımı ölç" }));
+      }
     }
     var bestRequest = 0;
     function loadBest() {

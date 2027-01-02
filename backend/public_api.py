@@ -235,7 +235,7 @@ def public_campus_map(request: Request) -> dict[str, Any]:
     hierarchy: dict[str, dict[str, list[dict[str, Any]]]] = {}
     for zone in _snapshot()["bolgeler"]:
         hierarchy.setdefault(zone["bina"], {}).setdefault(zone["kat"], []).append(
-            {"slug": zone["slug"], "ad": zone["ad"], "skor": zone["skor"], "durum": zone["durum"]}
+            {"slug": zone["slug"], "ad": zone["ad"], "skor": zone["skor"], "durum": zone["durum"], "etiket": zone["etiket"]}
         )
     return {"binalar": [{"ad": building, "katlar": [{"ad": floor, "bolgeler": zones} for floor, zones in floors.items()]}
                         for building, floors in hierarchy.items()], "veri_turu": _snapshot()["veri_turu"]}

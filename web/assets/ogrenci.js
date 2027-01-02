@@ -145,12 +145,9 @@
     if (!govde) return;
     _temizle(govde);
     _guncelleRozet("loading");
-    var measureLink = document.querySelector('nav.alt-nav a[data-rota="olc"]');
-    if (measureLink) measureLink.hidden = true;
     var summaryPromise = _fetchJson("/api/public/summary", signal)
       .then(function (data) {
         if (!signal.aborted) _guncelleRozet(data && data.veri_turu);
-        if (!signal.aborted && measureLink) measureLink.hidden = !(data && data.web_olcum_acik);
         return data;
       })
       .catch(function (err) {
@@ -193,7 +190,10 @@
         if (signal.aborted) return;
         _temizle(govde);
         if (data && data.web_olcum_acik) NN.olc.render(govde, signal);
-        else govde.appendChild(NN.bos("Web ölçümü bu sunucuda kapalı"));
+        else govde.appendChild(NN.el("section", { className: "kart yigin" },
+          NN.bos("Web ölçümü bu sunucuda kapalı"),
+          NN.el("p", { textContent: "Demo ortamında ölçüm akışını denemek için ayrı demo başlatıcısını kullanabilirsiniz." }),
+          NN.el("a", { className: "dugme-ikincil", href: "#/kesfet", textContent: "Keşfet'e dön" })));
       }).catch(function (error) {
         if (signal.aborted) return;
         _temizle(govde);
