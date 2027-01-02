@@ -1,7 +1,7 @@
 (function (global) {
   "use strict";
   var NN = global.NN;
-  var SAAT_ESIKLERI = { rahat: 50, yogun: 150 }; // Gecikme için tek gösterim ölçeği: ms.
+  var SAAT_ESIKLERI = NN.saatEsikleri;
   function render(parent) {
     var root = NN.el("div", { className: "yigin" }, NN.yukleniyor("Genel bakış yükleniyor…"));
     var status = NN.el("p", { className: "ikincil-not", role: "status" });
@@ -25,7 +25,7 @@
       var hours = [6, 9, 12, 15, 18, 21];
       root.appendChild(NN.el("h2", { textContent: "Bölge ve saat yoğunluğu" }));
       root.appendChild(NN.grafik.isiTablosu(rows.map(function (row) { return row.ad; }), hours.map(function (hour) { return String(hour).padStart(2, "0") + ":00"; }), rows.map(function (row) { return hours.map(function (hour) { return row.saatlik_medyan_gecikme_ms[hour] == null ? null : row.saatlik_medyan_gecikme_ms[hour]; }); })));
-      root.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Rahat: 50 ms altı · Orta: 50–149 ms · Yoğun: 150 ms ve üzeri · —: veri yok" }));
+      root.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Rahat: " + SAAT_ESIKLERI.rahat + " ms altı · Orta: " + SAAT_ESIKLERI.rahat + "–" + SAAT_ESIKLERI.yogun + " ms · Yoğun: " + SAAT_ESIKLERI.yogun + " ms üzeri · —: veri yok" }));
       root.appendChild(NN.el("h2", { textContent: "Öncelikli sorunlar" }));
       (data.oncelikli_sorunlar || []).slice(0, 3).forEach(function (issue) { root.appendChild(NN.el("section", { className: "kart" }, NN.el("span", { className: "rozet " + (issue.onem === "yuksek" ? "zayif" : "orta"), textContent: issue.onem }), NN.el("strong", { textContent: issue.tur }), NN.el("p", { textContent: issue.bolge_adi }))); });
       root.appendChild(NN.el("a", { href: "#/sorunlar", textContent: "Tüm sorunlar" }));

@@ -21,10 +21,11 @@
       function draw() {
         while (chart.firstChild) chart.removeChild(chart.firstChild);
         var values = data.saatlik_medyan_gecikme_ms[kind] || [];
-        var bars = values.map(function (value, hour) { return { etiket: String(hour).padStart(2, "0") + ":00", deger: value == null ? 0 : value, birim: value == null ? "Veri yok" : "ms", durum: value == null ? "veri-yok" : data.durum }; });
-        chart.appendChild(NN.grafik.cubuk(bars, { baslik: "Saatlik medyan gecikme (ms)" }));
+        var now = new Date(), currentKind = now.getDay() === 0 || now.getDay() === 6 ? "hafta_sonu" : "hafta_ici";
+        Array.from(group.children).forEach(function (button) { button.setAttribute("aria-pressed", String(button.getAttribute("data-kind") === kind)); });
+        chart.appendChild(NN.grafik.saatSeridi(values, { simdi: kind === currentKind ? now.getHours() : null }));
       }
-      [["hafta_ici", "Hafta içi"], ["hafta_sonu", "Hafta sonu"]].forEach(function (item) { group.appendChild(NN.el("button", { type: "button", className: "chip", textContent: item[1], "aria-pressed": String(kind === item[0]), onClick: function () { kind = item[0]; draw(); } })); });
+      [["hafta_ici", "Hafta içi"], ["hafta_sonu", "Hafta sonu"]].forEach(function (item) { group.appendChild(NN.el("button", { type: "button", className: "chip", textContent: item[1], "data-kind": item[0], "aria-pressed": String(kind === item[0]), onClick: function () { kind = item[0]; draw(); } })); });
       root.appendChild(group); root.appendChild(chart); draw();
       [["Gecikme", data.medyan_gecikme_ms, " ms"], ["İndirme", data.medyan_indirme_mbps, " Mbps"], ["Sinyal", data.medyan_sinyal_dbm, " dBm"]].forEach(function (item) { root.appendChild(NN.el("section", { className: "kart", textContent: item[0] + ": " + (item[1] == null ? "—" : item[1] + item[2]) })); });
       root.appendChild(NN.el("a", { href: "#/kesfet", textContent: "Geri" }));

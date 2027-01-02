@@ -220,9 +220,10 @@
         var cls = "isi veri-yok";
         var label = "Veri yok";
         if (v !== null && v !== undefined) {
-          if (v <= 40) { cls = "isi iyi"; label = "İyi"; }
-          else if (v <= 80) { cls = "isi orta"; label = "Orta"; }
-          else { cls = "isi zayif"; label = "Zayıf"; }
+          var band = NN.saatBandi(v);
+          if (band === "rahat") { cls = "isi iyi"; label = "Rahat"; }
+          else if (band === "orta") { cls = "isi orta"; label = "Orta"; }
+          else { cls = "isi zayif"; label = "Yoğun"; }
         }
         tr.appendChild(NN.el("td", {}, NN.el("span", { className: cls, textContent: v === null || v === undefined ? label : String(v) + " (" + label + ")" })));
       }
@@ -275,6 +276,71 @@
       }
       wrap.appendChild(card);
     }
+    return wrap;
+  }
+
+  function saatText(hour) { return String(hour).padStart(2, "0") + ":00"; }
+
+  function saatAraligi(values, index, band) {
+    var start = index, end = index + 1;
+    while (start > 0 && NN.saatBandi(values[start - 1]) === band) start -= 1;
+    while (end < values.length && NN.saatBandi(values[end]) === band) end += 1;
+    return saatText(start) + "-" + saatText(end);
+  }
+
+  function saatSeridiOzeti(values) {
+    var valid = (values || []).map(function (value, hour) { return { value: value, hour: hour }; })
+      .filter(function (p) { return p.value != null && Number.isFinite(Number(p.value)); });
+    if (!valid.length) return "";
+    var quiet = valid.reduce(function (a, b) { return Number(a.value) <= Number(b.value) ? a : b; });
+    var busy = valid.reduce(function (a, b) { return Number(a.value) >= Number(b.value) ? a : b; });
+    var quietBand = NN.saatBandi(quiet.value);
+    var calm = quietBand === "rahat" ? saatAraligi(values, quiet.hour, quietBand) : saatText(quiet.hour);
+    var text = "En sakin saat " + calm;
+    return text + (NN.saatBandi(busy.value) === "yogun"
+      ? "; " + saatAraligi(values, busy.hour, "yogun") + " arası yoğun."
+      : "; yoğun eşik üzerinde saat yok.");
+  }
+
+  function saatSeridi(values, options) {
+    var opts = options || {}, data = values || [];
+    var width = 720, cell = 28, left = 24, y = 24, height = opts.kucuk ? 32 : 42;
+    var prefix = "saat-seridi-" + (++sectionId);
+    var svg = svgEl("svg", { viewBox: "0 0 " + width + " 94", class: "saat-seridi-svg", role: "img", "aria-label": "Saatlik medyan gecikme şeridi" });
+    var defs = svgEl("defs");
+    var hatch = svgEl("pattern", { id: prefix, width: "7", height: "7", patternUnits: "userSpaceOnUse" });
+    hatch.appendChild(svgEl("rect", { width: 7, height: 7, fill: "#e2e8f0" }));
+    hatch.appendChild(svgEl("path", { d: "M0 7 L7 0", stroke: "#94a3b8" }));
+    defs.appendChild(hatch); svg.appendChild(defs);
+    var colors = { rahat: "#86efac", orta: "#fcd34d", yogun: "#fca5a5", "veri-yok": "url(#" + prefix + ")" };
+    var labels = { rahat: "Rahat", orta: "Orta", yogun: "Yoğun", "veri-yok": "Veri yok" };
+    var valid = [];
+    for (var hour = 0; hour < 24; hour += 1) {
+      var value = data[hour], band = NN.saatBandi(value), x = left + hour * cell;
+      var box = svgEl("rect", { x: x + 1, y: y, width: cell - 2, height: height, rx: 3, fill: colors[band], stroke: "#64748b" });
+      box.appendChild(svgEl("title", {}, saatText(hour) + ", " + (band === "veri-yok" ? "Veri yok" : value + " ms, " + labels[band])));
+      svg.appendChild(box);
+      if (band !== "veri-yok") valid.push({ hour: hour, value: Number(value), band: band });
+      if (!opts.kucuk && hour % 3 === 0 && band !== "veri-yok") {
+        svg.appendChild(svgEl("text", { x: x + cell / 2, y: y + height / 2 + 4, "text-anchor": "middle", "font-size": 10, fill: "#0f172a" }, String(Math.round(Number(value)))));
+      }
+      if ([0, 6, 12, 18, 23].indexOf(hour) !== -1) {
+        svg.appendChild(svgEl("text", { x: x + cell / 2, y: y + height + 16, "text-anchor": "middle", "font-size": 12, fill: "#334155" }, String(hour).padStart(2, "0")));
+      }
+    }
+    if (valid.length) {
+      var quiet = valid.reduce(function (a, b) { return a.value <= b.value ? a : b; });
+      svg.appendChild(svgEl("rect", { x: left + quiet.hour * cell, y: y - 2, width: cell, height: height + 4, rx: 4, fill: "none", stroke: "#0f172a", "stroke-width": 2, "stroke-dasharray": "4 2" }));
+    }
+    if (opts.simdi != null && opts.simdi >= 0 && opts.simdi < 24) {
+      var nowX = left + opts.simdi * cell + cell / 2;
+      svg.appendChild(svgEl("path", { d: "M" + (nowX - 5) + " 17 L" + (nowX + 5) + " 17 L" + nowX + " 23 Z", fill: "#0f172a" }));
+      svg.appendChild(svgEl("text", { x: Math.max(42, Math.min(width - 42, nowX)), y: 12, "text-anchor": "middle", "font-size": 11, fill: "#0f172a" }, "Şimdi"));
+    }
+    var wrap = NN.el("div", { className: "saat-seridi" }, svg);
+    wrap.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Rahat < " + NN.saatEsikleri.rahat + " ms · Orta " + NN.saatEsikleri.rahat + "–" + NN.saatEsikleri.yogun + " ms · Yoğun > " + NN.saatEsikleri.yogun + " ms · Taralı: Veri yok · Kesikli çerçeve: en sakin saat" }));
+    var summary = saatSeridiOzeti(data);
+    if (summary) wrap.appendChild(NN.el("p", { className: "saat-seridi-ozet", textContent: summary }));
     return wrap;
   }
 
@@ -381,6 +447,8 @@
     isiTablosu: isiTablosu,
     kampusPlani: kampusPlani,
     binaKesit: binaKesit,
+    saatSeridi: saatSeridi,
+    saatSeridiOzeti: saatSeridiOzeti,
   };
   global.NN = NN;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -2,6 +2,13 @@
   "use strict";
 
   var NN = global.NN || {};
+  // Saatlik gecikme gösteriminde yönetici ve öğrenci aynı sınırları kullanır.
+  NN.saatEsikleri = { rahat: 50, yogun: 150 };
+  NN.saatBandi = function (value) {
+    if (value == null || !Number.isFinite(Number(value))) return "veri-yok";
+    if (Number(value) < NN.saatEsikleri.rahat) return "rahat";
+    return Number(value) <= NN.saatEsikleri.yogun ? "orta" : "yogun";
+  };
   NN.csrf = NN.csrf || "";
 
   function el(tag, ozellikler) {

@@ -383,6 +383,10 @@ textarea {
 .bina-skala-renk, .bina-skala-tarama { display: inline-block; height: 14px; border: 1px solid #94a3b8; border-radius: 4px; }
 .bina-skala-renk { width: 130px; background: linear-gradient(90deg, #dc2626 0%, #f97316 45%, #facc15 60%, #4ade80 78%, #16a34a 100%); }
 .bina-skala-tarama { width: 22px; background: repeating-linear-gradient(135deg, #e2e8f0 0 5px, #94a3b8 5px 6px); }
+.saat-seridi { min-width: 0; display: grid; gap: .35rem; }
+.saat-seridi-svg { display: block; width: 100%; height: auto; }
+.saat-seridi p { margin: 0; }
+.saat-seridi-ozet { font-size: .875rem; font-weight: 600; }
 .kampus-lejant-ogesi { display: inline-flex; align-items: center; gap: .4rem; }
 .kampus-renk-kare { width: 16px; height: 16px; border: 1px solid; border-radius: 3px; }
 .tema-yonetim .admin-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; }
