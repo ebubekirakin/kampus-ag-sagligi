@@ -658,3 +658,75 @@ textarea {
   }
 }
 .alt-nav a[hidden] { display: none !important; }
+
+/* Yüzeyler ve başlıklar için ortak görsel ayrıntılar */
+:root {
+  --nn-border: #cbd5e1;
+  --nn-border-soft: #e2e8f0;
+  --nn-shadow: 0 2px 6px rgb(15 23 42 / 5%), 0 10px 24px rgb(15 23 42 / 4%);
+}
+
+body {
+  background: linear-gradient(180deg, #f8fafc 0, var(--nn-bg) 360px);
+}
+
+h1 {
+  font-size: clamp(1.65rem, 3vw, 2.15rem);
+  letter-spacing: -0.035em;
+  line-height: 1.16;
+}
+
+h2 {
+  letter-spacing: -0.025em;
+}
+
+.kart, .card {
+  border-color: var(--nn-border-soft);
+  box-shadow: var(--nn-shadow);
+}
+
+.kesfet-hero {
+  background: linear-gradient(125deg, #0f766e, #115e59 75%, #134e4a);
+  box-shadow: 0 8px 22px rgb(17 94 89 / 16%);
+}
+
+.kesfet-bolge {
+  box-shadow: 0 2px 6px rgb(15 23 42 / 5%);
+}
+
+.kesfet-bolge-skor, .admin-kpi-deger {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+}
+
+.rozet {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.dugme, .dugme-ikincil, .chip, .alt-nav a {
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dugme-ikincil:hover, .chip:not([aria-pressed="true"]):hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.tema-yonetim .admin-nav {
+  box-shadow: 0 8px 20px rgb(15 23 42 / 12%);
+}
+
+.tema-yonetim .admin-nav a[aria-current="page"] {
+  box-shadow: inset 3px 0 0 #a5b4fc;
+}
+
+.tablo th {
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dugme, .dugme-ikincil, .chip, .alt-nav a {
+    transition: none;
+  }
+}
