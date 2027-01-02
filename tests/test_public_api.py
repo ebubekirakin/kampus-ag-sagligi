@@ -167,6 +167,17 @@ def test_slug_is_stable_unique_unknown_slug_404_and_best_spot_validation(public_
     assert spot["durum"] == "iyi" and spot["etiket"] == "İyi"
 
 
+def test_area_name_uses_shared_floor_markers():
+    from backend.public_api import _area_name
+    from project_utils import parse_building_floor
+
+    for marker in ("5.", "Bodrum", "Asma"):
+        zone = f"Teknoloji B Blok {marker} Kat Çalışma salonu"
+        building, floor = parse_building_floor(zone)
+        assert building == "Teknoloji B Blok"
+        assert _area_name(zone, building, floor) == "Çalışma salonu"
+
+
 def test_campus_map_includes_status_labels(public_env):
     _config_path, store = public_env
     config = load_config()

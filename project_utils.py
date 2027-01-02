@@ -1,5 +1,7 @@
 """Birden fazla modülde kullanılan küçük ortak yardımcılar."""
 
+FLOOR_MARKERS = frozenset({"1.", "2.", "3.", "4.", "5.", "zemin", "giriş", "bodrum", "asma"})
+
 
 def normalize_zone_name(zone_name: str) -> str:
     """Bölge adındaki baş/son boşlukları siler ve ardışık boşlukları tek boşluğa indirir."""
@@ -12,11 +14,11 @@ def parse_building_floor(zone_name: str) -> tuple[str, str]:
     building = parts[0] if parts else "Bilinmiyor"
     floor = "Bilinmiyor"
 
-    floor_markers = {"1.", "2.", "3.", "4.", "zemin", "giriş"}
     for index, part in enumerate(parts):
-        if part.casefold() in floor_markers:
+        if part.casefold() in FLOOR_MARKERS:
             building = " ".join(parts[:index]) or "Bilinmiyor"
-            floor = f"{part} Kat"
+            marker = {"bodrum": "Bodrum", "asma": "Asma"}.get(part.casefold(), part)
+            floor = f"{marker} Kat"
             break
 
     return building, floor

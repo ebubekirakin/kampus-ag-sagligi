@@ -15,7 +15,7 @@ from analytics.forecast import compute_participation_density, predict_seasonal_r
 from analytics.rules import calculate_zone_scores
 from backend.config import load_config
 from dashboard.helpers import get_score_badge
-from project_utils import normalize_zone_name, parse_building_floor
+from project_utils import FLOOR_MARKERS, normalize_zone_name, parse_building_floor
 
 _CACHE_SECONDS = 60
 _cache: dict[str, tuple[float, dict[str, Any]]] = {}
@@ -74,7 +74,7 @@ def _area_name(zone: str, building: str, floor: str) -> str:
     index = len(building_parts)
     if parts and parts[0].casefold() == "bilinmiyor":
         index = 0
-    if index < len(parts) and parts[index].casefold() in {"1.", "2.", "3.", "4.", "5.", "zemin", "giriş", "bodrum", "asma"}:
+    if index < len(parts) and parts[index].casefold() in FLOOR_MARKERS:
         index += 1
         if index < len(parts) and parts[index].casefold() == "kat":
             index += 1

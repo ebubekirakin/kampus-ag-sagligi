@@ -26,6 +26,12 @@ class TestParseBuildingFloor(unittest.TestCase):
         self.assertEqual(parse_building_floor("Kampüs alanı"), ("Kampüs", "Bilinmiyor"))
         self.assertEqual(parse_building_floor(""), ("Bilinmiyor", "Bilinmiyor"))
 
+    def test_additional_floor_markers(self):
+        for marker, expected in (("5.", "5. Kat"), ("bodrum", "Bodrum Kat"), ("asma", "Asma Kat")):
+            with self.subTest(marker=marker):
+                self.assertEqual(parse_building_floor(f"Teknoloji B Blok {marker} Salon"),
+                                 ("Teknoloji B Blok", expected))
+
 
 if __name__ == "__main__":
     unittest.main()
