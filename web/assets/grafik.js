@@ -281,11 +281,16 @@
 
   function saatText(hour) { return String(hour).padStart(2, "0") + ":00"; }
 
-  function saatAraligi(values, index, band) {
+  function saatSinirlari(values, index, band) {
     var start = index, end = index + 1;
     while (start > 0 && NN.saatBandi(values[start - 1]) === band) start -= 1;
     while (end < values.length && NN.saatBandi(values[end]) === band) end += 1;
-    return saatText(start) + "-" + saatText(end);
+    return { start: start, end: end };
+  }
+
+  function saatAraligi(values, index, band) {
+    var range = saatSinirlari(values, index, band);
+    return saatText(range.start) + "-" + saatText(range.end);
   }
 
   function saatSeridiOzeti(values) {
@@ -330,7 +335,8 @@
     }
     if (valid.length) {
       var quiet = valid.reduce(function (a, b) { return a.value <= b.value ? a : b; });
-      svg.appendChild(svgEl("rect", { x: left + quiet.hour * cell, y: y - 2, width: cell, height: height + 4, rx: 4, fill: "none", stroke: "#0f172a", "stroke-width": 2, "stroke-dasharray": "4 2" }));
+      var quietRange = quiet.band === "rahat" ? saatSinirlari(data, quiet.hour, quiet.band) : { start: quiet.hour, end: quiet.hour + 1 };
+      svg.appendChild(svgEl("rect", { x: left + quietRange.start * cell, y: y - 2, width: (quietRange.end - quietRange.start) * cell, height: height + 4, rx: 4, fill: "none", stroke: "#0f172a", "stroke-width": 2, "stroke-dasharray": "4 2" }));
     }
     if (opts.simdi != null && opts.simdi >= 0 && opts.simdi < 24) {
       var nowX = left + opts.simdi * cell + cell / 2;
@@ -338,7 +344,7 @@
       svg.appendChild(svgEl("text", { x: Math.max(42, Math.min(width - 42, nowX)), y: 12, "text-anchor": "middle", "font-size": 11, fill: "#0f172a" }, "Şimdi"));
     }
     var wrap = NN.el("div", { className: "saat-seridi" }, svg);
-    wrap.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Rahat < " + NN.saatEsikleri.rahat + " ms · Orta " + NN.saatEsikleri.rahat + "–" + NN.saatEsikleri.yogun + " ms · Yoğun > " + NN.saatEsikleri.yogun + " ms · Taralı: Veri yok · Kesikli çerçeve: en sakin saat" }));
+    wrap.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Rahat < " + NN.saatEsikleri.rahat + " ms · Orta " + NN.saatEsikleri.rahat + "–" + NN.saatEsikleri.yogun + " ms · Yoğun > " + NN.saatEsikleri.yogun + " ms · Taralı: Veri yok · Kesikli çerçeve: en sakin aralık" }));
     var summary = saatSeridiOzeti(data);
     if (summary) wrap.appendChild(NN.el("p", { className: "saat-seridi-ozet", textContent: summary }));
     return wrap;
