@@ -22,9 +22,11 @@
       });
       root.appendChild(cards);
       var rows = data.bolge_saat_tablosu || [];
-      var hours = [6, 9, 12, 15, 18, 21];
+      var hours = Array.from({ length: 24 }, function (_, hour) { return hour; });
       root.appendChild(NN.el("h2", { textContent: "Bölge ve saat yoğunluğu" }));
-      root.appendChild(NN.grafik.isiTablosu(rows.map(function (row) { return row.ad; }), hours.map(function (hour) { return String(hour).padStart(2, "0") + ":00"; }), rows.map(function (row) { return hours.map(function (hour) { return row.saatlik_medyan_gecikme_ms[hour] == null ? null : row.saatlik_medyan_gecikme_ms[hour]; }); })));
+      var tableWrap = NN.el("div", { className: "isi-tablo-kapsayici" });
+      tableWrap.appendChild(NN.grafik.isiTablosu(rows.map(function (row) { return row.ad; }), hours.map(function (hour) { return String(hour).padStart(2, "0") + ":00"; }), rows.map(function (row) { return hours.map(function (hour) { return row.saatlik_medyan_gecikme_ms[hour] == null ? null : row.saatlik_medyan_gecikme_ms[hour]; }); })));
+      root.appendChild(tableWrap);
       root.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Rahat: " + SAAT_ESIKLERI.rahat + " ms altı · Orta: " + SAAT_ESIKLERI.rahat + "–" + SAAT_ESIKLERI.yogun + " ms · Yoğun: " + SAAT_ESIKLERI.yogun + " ms üzeri · —: veri yok" }));
       root.appendChild(NN.el("h2", { textContent: "Öncelikli sorunlar" }));
       (data.oncelikli_sorunlar || []).slice(0, 3).forEach(function (issue) { root.appendChild(NN.el("section", { className: "kart" }, NN.el("span", { className: "rozet " + (issue.onem === "yuksek" ? "zayif" : "orta"), textContent: issue.onem }), NN.el("strong", { textContent: issue.tur }), NN.el("p", { textContent: issue.bolge_adi }))); });

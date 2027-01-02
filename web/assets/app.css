@@ -356,6 +356,19 @@ textarea {
 .admin-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 1rem; }
 .admin-kpi { display: grid; align-content: start; gap: .25rem; }
 .admin-kpi-deger { font-size: 28px; font-weight: 700; line-height: 1.2; }
+.admin-trend-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr); gap: 1rem; align-items: start; }
+.admin-kpi.bant-rahat, .bolge-siralama-satir.bant-rahat { border-left: 4px solid #15803d; }
+.admin-kpi.bant-orta, .bolge-siralama-satir.bant-orta { border-left: 4px solid #b45309; }
+.admin-kpi.bant-yogun, .bolge-siralama-satir.bant-yogun { border-left: 4px solid #b91c1c; }
+.bolge-siralama-satir { display: grid; gap: .25rem; padding: .5rem .75rem; }
+.bolge-siralama-satir progress { width: 100%; height: 12px; min-height: 12px; }
+.bolge-siralama-satir.bant-rahat progress { accent-color: #15803d; }
+.bolge-siralama-satir.bant-orta progress { accent-color: #b45309; }
+.bolge-siralama-satir.bant-yogun progress { accent-color: #b91c1c; }
+@media (max-width: 850px) { .admin-trend-layout { grid-template-columns: 1fr; } }
+.tablo .isi.en-yogun { outline: 2px solid #475569; outline-offset: -2px; font-weight: 700; }
+.isi-tablo-kapsayici { overflow-x: auto; }
+.isi-tablo-kapsayici th { white-space: nowrap; }
 .admin-trend-controls { display: grid; grid-template-columns: minmax(0, max-content) repeat(2, minmax(6rem, 1fr)); gap: 1rem; }
 .admin-trend-region { width: 100%; min-width: 0; max-width: 100%; }
 @media (max-width: 640px) { .admin-trend-controls { grid-template-columns: 1fr; } }
