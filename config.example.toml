@@ -23,6 +23,8 @@ zones = [
 public_data = "simulated"
 # Web ölçüm uçlarını açar; istemci ölçümleri yalnızca kampüs IP aralığından kaydedilir.
 web_measure_enabled = true
+# Sunucu bilgisayarında canlı ölçüm düğmesini açar. Yalnızca yerel sunumda kullanın.
+live_measure_enabled = false
 # Yerel OpenAPI belgelerini açar; normal kullanımda kapalı tutun.
 enable_docs = false
 # Oturumların geçerlilik süresi (F1c'de kullanılacak).
