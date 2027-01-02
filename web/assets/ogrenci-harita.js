@@ -7,7 +7,8 @@
     NN.api.get("/api/public/campus-map", { signal: signal }).then(function (data) {
       while (root.firstChild) root.removeChild(root.firstChild);
       if (!data || !data.binalar || !data.binalar.length) { root.appendChild(NN.bos("Kampüs planında gösterilecek veri yok.")); return; }
-      var selected = NN.el("section", { className: "kampus-secili", "aria-live": "polite" }, NN.bos("Bir bölgeye dokun"));
+      var selected = NN.el("section", { className: "kampus-secili", "aria-live": "polite" },
+        NN.el("p", { className: "kampus-bilgi-notu", textContent: "Bir bölgeye dokun" }));
       function choose(zone) {
         while (selected.firstChild) selected.removeChild(selected.firstChild);
         selected.appendChild(NN.el("h2", { textContent: zone.ad }));
