@@ -45,6 +45,7 @@ SECURITY_CSP = (
     "connect-src 'self'; frame-ancestors 'none'"
 )
 _web_measure_lock = threading.Lock()
+_live_preview_lock = threading.Lock()
 _web_measure_rate: dict[tuple[str, str], tuple[int, int]] = {}
 
 
@@ -429,6 +430,49 @@ def list_zones():
         for z in config.get("zones", [])
         if isinstance(z, str) and normalize_zone_name(z)
     ]
+
+
+@app.get("/api/public/measure/live-preview")
+def web_measure_live_preview(request: Request):
+    """Sunucunun çalıştığı bilgisayardaki son sayısal önizlemeyi döndürür."""
+    _web_measure_enabled()
+    _web_measure_rate_limit(request, "basic")
+    preview_path = WEB_DIR.parent / "data" / "canli_sunum.json"
+    return {**read_live_preview(preview_path), "baslatilabilir": bool(load_config().get("live_measure_enabled", False))}
+
+
+@app.post("/api/public/measure/live-preview")
+def start_live_preview(request: Request):
+    """Yerel sunum seçeneği açıksa sunucu bilgisayarında bir ölçüm başlatır."""
+    _web_measure_enabled()
+    if not load_config().get("live_measure_enabled", False):
+        raise HTTPException(status_code=404, detail="Canlı sunum ölçümü bu ortamda kapalı.")
+    _check_measure_origin(request)
+    _web_measure_rate_limit(request, "basic")
+    if not _live_preview_lock.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="Bir canlı ölçüm zaten sürüyor.")
+    try:
+        from tools.canli_olcum import run_preview
+        return {"var": True, **run_preview()}
+    except (OSError, ValueError, KeyError):
+        raise HTTPException(status_code=503, detail="Canlı ölçüm başlatılamadı. Yerel ayarları kontrol edin.") from None
+    finally:
+        _live_preview_lock.release()
+
+
+def read_live_preview(preview_path: Path) -> dict:
+    """Eksik veya okunamayan sunum sonucunu boş durum olarak bildirir."""
+    try:
+        preview = json.loads(preview_path.read_text(encoding="utf-8"))
+        stamp = datetime.fromisoformat(preview["timestamp"])
+        result = {"var": True, "timestamp": stamp.isoformat()}
+        for key in ("rtt_ms", "loss_pct", "down_mbps", "up_mbps"):
+            value = preview.get(key)
+            valid = type(value) in (int, float) and math.isfinite(value) and value >= 0
+            result[key] = value if valid and (key != "loss_pct" or value <= 100) else None
+        return result
+    except (OSError, ValueError, TypeError, KeyError, OverflowError):
+        return {"var": False}
 
 
 @app.get("/api/public/measure/ping")

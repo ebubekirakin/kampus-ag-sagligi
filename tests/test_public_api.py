@@ -167,6 +167,19 @@ def test_slug_is_stable_unique_unknown_slug_404_and_best_spot_validation(public_
     assert spot["durum"] == "iyi" and spot["etiket"] == "İyi"
 
 
+def test_campus_map_includes_status_labels(public_env):
+    _config_path, store = public_env
+    config = load_config()
+    add_measurements(store, config["zones"][0], 22)
+    clear_public_memory()
+    zones = {zone["slug"]: zone for zone in public_zones(request_from())}
+    campus_map = public_campus_map(request_from())
+    for building in campus_map["binalar"]:
+        for floor in building["katlar"]:
+            for zone in floor["bolgeler"]:
+                assert zone["etiket"] == zones[zone["slug"]]["etiket"]
+
+
 def test_public_score_status_uses_analytics_badge_mapping(public_env):
     from backend.public_api import _status
 
@@ -208,10 +221,13 @@ def test_public_data_selects_only_requested_dataset(public_env):
     assert simulated_summary["son_guncelleme"] != real_summary["son_guncelleme"]
 
 
-def test_public_routes_are_get_only():
+def test_public_routes_match_contract():
     from backend.main import app
 
-    routes = {route.path: route.methods for route in app.routes if route.path.startswith("/api/public/")}
+    routes = {}
+    for route in app.routes:
+        if route.path.startswith("/api/public/"):
+            routes.setdefault(route.path, set()).update(route.methods)
     assert routes == {
         "/api/public/summary": {"GET"},
         "/api/public/zones": {"GET"},
@@ -222,4 +238,5 @@ def test_public_routes_are_get_only():
         "/api/public/measure/down": {"GET"},
         "/api/public/measure/up": {"POST"},
         "/api/public/measure/submit": {"POST"},
+        "/api/public/measure/live-preview": {"GET", "POST"},
     }

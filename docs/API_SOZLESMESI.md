@@ -10,6 +10,10 @@ API hiçbir yanıtta ağ adı, modem adresi, cihaz kimliği, erişim noktası ad
 
 `web_measure_enabled = true` iken aşağıdaki uçlar açılır; ayar `false` (varsayılanı olmayan özel ayar) ise tümü `404` döner. Tüm yanıtlar `Cache-Control: no-store` taşır. İstemci IP'si yalnızca bellekte hız sınırı ve kampüs ağı hesabı için kullanılır; forwarded başlıkları yok sayılır. POST isteklerinde `Origin` gönderilmişse `Host` ile eşleşmelidir; CORS etkin değildir.
 
+`GET /api/public/measure/live-preview` sunucu bilgisayarındaki son canlı sunum ölçümünün zamanını ve dört sayısal değerini döndürür. Sonuç yoksa `{"var": false}` döner. Önizleme ana ölçüm tablosuna yazılmaz ve harita skoruna katılmaz.
+
+`POST /api/public/measure/live-preview` etkin yerel sunum ortamında sunucu bilgisayarının bağlantısını ölçer ve son önizlemeyi döndürür. İnternet trafiği oluşturur. Başlatma kapalıysa `404`, başka bir ölçüm sürüyorsa `409` döner. Bu işlem ana ölçüm tablosuna kayıt yapmaz.
+
 - `GET /api/public/measure/ping`: `{"ok": true}` döner. İstemci başına dakikada 60 istek.
 - `GET /api/public/measure/down?kb=N`: 1–2048 KB rastgele bayt (`application/octet-stream`) döner; varsayılan `N=512`, aralık dışı değer `422` olur. İstemci başına dakikada 60 istek.
 - `POST /api/public/measure/up`: En fazla 1 MB gövdeyi okuyup atar ve `{"bytes": n}` döner; sınır aşımı `413` olur. İstemci başına dakikada 60 istek.
@@ -96,7 +100,7 @@ Bölge özetine ek olarak hafta içi ve hafta sonu için 24 elemanlı saatlik me
 
 ## `GET /api/public/campus-map`
 
-Bina → kat → bölge hiyerarşisini, slug, ad, skor ve durumla verir. Veri olmayan bölgelerde skor `null` olur.
+Bina → kat → bölge hiyerarşisini, slug, ad, skor, durum ve Türkçe `etiket` ile verir. Veri olmayan bölgelerde skor `null` olur.
 
 ## `GET /api/public/best-spot?day=weekday|weekend&hour=0-23`
 

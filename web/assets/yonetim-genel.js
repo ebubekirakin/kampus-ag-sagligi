@@ -21,6 +21,7 @@
         cards.appendChild(card);
       });
       root.appendChild(cards);
+      if (NN.canliOnizleme) root.appendChild(NN.canliOnizleme());
       var rows = data.bolge_saat_tablosu || [];
       var hours = Array.from({ length: 24 }, function (_, hour) { return hour; });
       root.appendChild(NN.el("h2", { textContent: "Bölge ve saat yoğunluğu" }));

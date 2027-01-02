@@ -217,6 +217,12 @@
 
   function render(root, routeSignal) {
     clear(root);
+    // Aynı bilgisayarda tarayıcı-sunucu testi gerçek ağ hızını göstermez.
+    if (yerelSayfa()) {
+      root.appendChild(NN.el("h2", { textContent: "Gerçek bağlantı ölçümü" }));
+      if (NN.canliOnizleme) root.appendChild(NN.canliOnizleme(routeSignal));
+      return;
+    }
     root.appendChild(NN.el("h2", { textContent: "Bağlantını ölç" }));
     var loading = NN.yukleniyor("Bölgeler yükleniyor…");
     root.appendChild(loading);
@@ -233,7 +239,6 @@
       clear(root);
       var local = yerelSayfa();
       root.appendChild(NN.el("h2", { textContent: "Bağlantını ölç" }));
-      if (local) root.appendChild(NN.el("p", { className: "kart olc-aciklama", role: "note", textContent: "Bu sayfa bilgisayarında çalışan sunucuya bağlı. Ölçüm yalnızca bilgisayarının kendi içinde yapılır, gerçek internet veya Wi-Fi hızını göstermez. Gerçek ölçüm için sunucuya başka bir cihazdan ağ üzerinden bağlan." }));
       var zoneSelect = NN.el("select", { "aria-label": "Ölçüm bölgesi" });
       zones.forEach(function (zone) {
         zoneSelect.appendChild(NN.el("option", { value: zone.slug, textContent: zone.ad }));
@@ -281,7 +286,7 @@
         try {
           result = await runMeasurements(controller.signal, steps.update);
           var zone = zones.find(function (item) { return item.slug === zoneSelect.value; }) || null;
-          var message = "Ölçümün kaydedilmedi.";
+          var message = local ? "Yerel test tamamlandı. Sonuç kaydedilmedi." : "Ölçümün kaydedilmedi.";
           if (!local && consent.checked && (result.rtt_ms != null || result.down_mbps != null || result.up_mbps != null)) {
             try {
               var saved = await request("/api/public/measure/submit", {
