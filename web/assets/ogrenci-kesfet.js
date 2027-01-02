@@ -7,7 +7,8 @@
   var saat = new Date().getHours();
 
   function rozet(zone) {
-    return NN.el("span", { className: "rozet " + (zone.durum || "veri-yok"), textContent: zone.etiket || "Veri yetersiz" });
+    return NN.el("span", { className: "rozet " + (zone.durum || "veri-yok") },
+      NN.ikon(zone.durum === "iyi" ? "wifi" : "uyari", 14), NN.el("span", { textContent: zone.etiket || "Veri yetersiz" }));
   }
 
   function bolgeKarti(zone) {
@@ -65,6 +66,7 @@
     var summaryBox = NN.el("section", { className: "kart kesfet-ozet yigin" }, NN.yukleniyor("Kampüs özeti yükleniyor…"));
     var bestBox = NN.el("section", { className: "kesfet-hero", "aria-labelledby": "en-iyi-baslik" },
       NN.el("span", { id: "en-iyi-baslik", className: "kesfet-hero-etiket", textContent: "ŞU AN EN İYİ NOKTA" }));
+    bestBox.appendChild(NN.binaSiluet());
     var zoneBox = NN.el("section", { className: "yigin" });
     zoneBox.appendChild(NN.yukleniyor("Bölgeler yükleniyor…"));
     container.appendChild(bestBox);
@@ -145,7 +147,7 @@
       NN.api.get("/api/public/best-spot?day=" + encodeURIComponent(gun) + "&hour=" + encodeURIComponent(saat), { signal: signal })
         .then(function (spot) {
           if (requestId !== bestRequest || (signal && signal.aborted)) return;
-          while (bestBox.children.length > 1) bestBox.removeChild(bestBox.lastChild);
+          while (bestBox.children.length > 2) bestBox.removeChild(bestBox.lastChild);
           if (!spot) {
             bestBox.appendChild(NN.bos("Bu saat için yeterli veri yok"));
             addMeasureLink();
@@ -169,7 +171,7 @@
           addMeasureLink();
         }).catch(function (error) {
           if (requestId !== bestRequest || (error && error.name === "AbortError")) return;
-          while (bestBox.children.length > 1) bestBox.removeChild(bestBox.lastChild);
+          while (bestBox.children.length > 2) bestBox.removeChild(bestBox.lastChild);
           bestBox.appendChild(NN.bos("Öneri şu anda yüklenemiyor."));
         });
     }

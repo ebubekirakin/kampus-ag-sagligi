@@ -233,6 +233,15 @@
       });
   }
 
+  document.addEventListener("DOMContentLoaded", function () {
+    var icons = { kesfet: "wifi", harita: "konum", olc: "saat", gizlilik: "kalkan" };
+    document.querySelectorAll("nav.alt-nav a[data-rota]").forEach(function (link) {
+      var label = link.textContent;
+      link.textContent = "";
+      link.appendChild(NN.ikon(icons[link.getAttribute("data-rota")], 18));
+      link.appendChild(NN.el("span", { textContent: label }));
+    });
+  });
   window.addEventListener("hashchange", render);
   document.addEventListener("DOMContentLoaded", render);
 })();

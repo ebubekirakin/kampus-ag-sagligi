@@ -34,7 +34,8 @@
     refreshDataBadge();
     const route = (location.hash || "#/genel").slice(2) || "genel";
     nav.replaceChildren();
-    routes.forEach(([key, label]) => { const link = NN.el("a", { href: "#/" + key, textContent: label }); if (key === route) link.setAttribute("aria-current", "page"); nav.appendChild(link); });
+    const icons = { genel: "liste", sorunlar: "uyari", trendler: "grafik", kalite: "kalkan", yzrapor: "bina" };
+    routes.forEach(([key, label]) => { const link = NN.el("a", { href: "#/" + key }, NN.ikon(icons[key], 18), NN.el("span", { textContent: label })); if (key === route) link.setAttribute("aria-current", "page"); nav.appendChild(link); });
     view.replaceChildren();
     if (route === "genel") { NN.yonetimGenel.render(view); return; }
     if (route === "sorunlar") { NN.yonetimSorunlar.render(view, () => csrfToken, loggedOut); return; }

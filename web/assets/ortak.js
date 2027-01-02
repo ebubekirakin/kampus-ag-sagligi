@@ -182,12 +182,48 @@
     return DURUM_ETIKETLERI["veri-yok"];
   };
 
+  var iconPaths = {
+    wifi: ["M2 8a16 16 0 0 1 20 0", "M5 12a11 11 0 0 1 14 0", "M8.5 16a5.5 5.5 0 0 1 7 0", "M12 20h.01"],
+    konum: ["M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z", "M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"],
+    uyari: ["M12 3 2 20h20L12 3Z", "M12 9v5", "M12 17h.01"],
+    saat: ["M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z", "M12 6v6l4 3"],
+    bina: ["M4 21V5h12v16", "M16 10h4v11", "M2 21h20", "M8 9h4M8 13h4M9 21v-4h3v4"],
+    kalkan: ["M12 2 3 6v6c0 5 4 8 9 10 5-2 9-5 9-10V6l-9-4Z", "M8 12l3 3 5-6"],
+    cikis: ["M10 4H4v16h6", "M14 8l4 4-4 4", "M8 12h10"],
+    liste: ["M8 6h13M8 12h13M8 18h13", "M3 6h1M3 12h1M3 18h1"],
+    grafik: ["M3 20h18M5 16l5-6 4 3 6-9", "M16 4h4v4"]
+  };
+  NN.ikon = function (name, size) {
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    var attrs = { viewBox: "0 0 24 24", width: size || 20, height: size || 20, fill: "none", stroke: "currentColor", "stroke-width": 1.8, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: "nn-ikon" };
+    Object.keys(attrs).forEach(function (key) { svg.setAttribute(key, String(attrs[key])); });
+    (iconPaths[name] || iconPaths.liste).forEach(function (path) {
+      var node = document.createElementNS(ns, "path"); node.setAttribute("d", path); svg.appendChild(node);
+    });
+    return svg;
+  };
+  NN.binaSiluet = function () {
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 200 100"); svg.setAttribute("class", "hero-siluet"); svg.setAttribute("aria-hidden", "true");
+    var path = document.createElementNS(ns, "path");
+    path.setAttribute("d", "M0 100V65h25V42h24v58h12V22h37v78h12V50h28V32h28v68h12V62h22v38Z");
+    path.setAttribute("fill", "currentColor"); svg.appendChild(path); return svg;
+  };
   NN.bos = function (mesaj) {
-    return el("div", { className: "bos-durum", role: "status", textContent: mesaj || "Gösterilecek veri yok." });
+    var text = mesaj || "Gösterilecek veri yok.";
+    var icon = /rapor/i.test(text) ? "liste" : /bölge/i.test(text) ? "konum" : "grafik";
+    return el("div", { className: "bos-durum", role: "status" }, NN.ikon(icon, 28), el("span", { textContent: text }));
   };
 
+  NN.iskelet = function (type, message) {
+    var kind = ["kart", "liste", "grafik"].indexOf(type) >= 0 ? type : "kart";
+    var shape = el("div", { className: "iskelet-sekil " + kind, "aria-hidden": "true" });
+    for (var i = 0; i < 3; i += 1) shape.appendChild(el("span", { className: "iskelet-cizgi" }));
+    return el("div", { className: "yukleniyor", role: "status" }, shape, el("span", { textContent: message || "Yükleniyor..." }));
+  };
   NN.yukleniyor = function (mesaj) {
-    return el("div", { className: "yukleniyor", role: "status", textContent: mesaj || "Yükleniyor..." });
+    var type = /grafik|trend|saat/i.test(mesaj || "") ? "grafik" : /liste|bölgeler/i.test(mesaj || "") ? "liste" : "kart";
+    return NN.iskelet(type, mesaj);
   };
 
   // Sunucunun bir dakikalık önbelleğinden sonra görünümü yenile.
