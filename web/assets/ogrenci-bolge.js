@@ -3,8 +3,12 @@
   var NN = global.NN;
   NN.bolge = { render: function (root, slug, signal) {
     while (root.firstChild) root.removeChild(root.firstChild);
+    var content = NN.el("div", { className: "yigin" });
+    root.appendChild(content);
+    root = content;
+    var kind = "hafta_ici";
     root.appendChild(NN.yukleniyor("Bölge bilgisi yükleniyor…"));
-    NN.api.get("/api/public/zones/" + encodeURIComponent(slug), { signal: signal }).then(function (data) {
+    function paint(data) {
       while (root.firstChild) root.removeChild(root.firstChild);
       if (data.durum === "veri-yok") { root.appendChild(NN.bos("Veri yetersiz")); return; }
       root.appendChild(NN.el("h2", { textContent: data.ad }));
@@ -13,7 +17,6 @@
       root.appendChild(NN.el("p", { textContent: "En sakin saat: " + (data.en_sakin_saat_araligi || "Yeterli veri yok") }));
       root.appendChild(NN.el("p", { textContent: "En yoğun saat: " + (data.en_yogun_saat_araligi || "Yeterli veri yok") }));
       var group = NN.el("div", { className: "satir-sar", role: "group", "aria-label": "Gün türü" });
-      var kind = "hafta_ici";
       var chart = NN.el("div", { className: "kart yigin" });
       function draw() {
         while (chart.firstChild) chart.removeChild(chart.firstChild);
@@ -25,11 +28,18 @@
       root.appendChild(group); root.appendChild(chart); draw();
       [["Gecikme", data.medyan_gecikme_ms, " ms"], ["İndirme", data.medyan_indirme_mbps, " Mbps"], ["Sinyal", data.medyan_sinyal_dbm, " dBm"]].forEach(function (item) { root.appendChild(NN.el("section", { className: "kart", textContent: item[0] + ": " + (item[1] == null ? "—" : item[1] + item[2]) })); });
       root.appendChild(NN.el("a", { href: "#/kesfet", textContent: "Geri" }));
-    }).catch(function (error) {
+    }
+    function refresh() {
+      return NN.api.get("/api/public/zones/" + encodeURIComponent(slug), { signal: signal }).then(function (data) {
+        if (!signal || !signal.aborted) paint(data);
+      });
+    }
+    refresh().catch(function (error) {
       if (error && error.name === "AbortError") return;
       while (root.firstChild) root.removeChild(root.firstChild);
       root.appendChild(NN.bos(error && error.status === 404 ? "Bölge bulunamadı" : "Bölge yüklenemedi."));
     });
+    NN.canliYenile(content, refresh, signal);
   }};
   global.NN = NN;
 })(window);

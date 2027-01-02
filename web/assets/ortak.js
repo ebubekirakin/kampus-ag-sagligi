@@ -183,6 +183,20 @@
     return el("div", { className: "yukleniyor", role: "status", textContent: mesaj || "Yükleniyor..." });
   };
 
+  // Sunucunun bir dakikalık önbelleğinden sonra görünümü yenile.
+  NN.canliYenile = function (element, update, signal) {
+    function schedule() {
+      if (!element.isConnected || (signal && signal.aborted)) return;
+      window.setTimeout(function () {
+        if (!element.isConnected || (signal && signal.aborted)) return;
+        var focused = element.contains(document.activeElement) && document.activeElement.matches(":focus-visible");
+        if (document.hidden || !element.getClientRects().length || focused) { schedule(); return; }
+        Promise.resolve().then(update).catch(function () {}).finally(schedule);
+      }, 65000);
+    }
+    schedule();
+  };
+
   NN.hata = function (mesaj, tekrarDene) {
     var children = [el("p", { textContent: mesaj || "Bir hata oluştu." })];
     if (typeof tekrarDene === "function") {

@@ -71,6 +71,8 @@
     var controls = NN.el("div", { className: "kesfet-secici-serit" });
     container.appendChild(controls);
     container.appendChild(summaryBox);
+    var updateStatus = NN.el("p", { className: "ikincil-not", role: "status" });
+    container.appendChild(updateStatus);
     container.appendChild(NN.el("h2", { textContent: "Bölgeler" }));
     var filters = NN.el("div", { className: "satir-sar", role: "group", "aria-label": "Bölge filtresi" });
     [["tum", "Tümü"], ["sakin", "Sakin"], ["dikkat", "Dikkat"]].forEach(function (item) {
@@ -84,10 +86,8 @@
     zoneBox.className = "kesfet-grid";
     container.appendChild(zoneBox);
 
-    Promise.all([
-      summaryPromise || NN.api.get("/api/public/summary", { signal: signal }),
-      NN.api.get("/api/public/zones", { signal: signal })
-    ]).then(function (results) {
+    function showData(results) {
+      if (signal && signal.aborted) return;
       var summary = results[0] || {};
       var zones = Array.isArray(results[1]) ? results[1] : [];
       clear(summaryBox);
@@ -100,13 +100,29 @@
       summaryBox.appendChild(NN.el("div", { className: "satir-sar" }, NN.grafik.halka(summary.kampus_skoru, campusStatus), campusStatusText, insights));
       window._nnZones = zones;
       drawZones(zoneBox, zones);
-    }).catch(function (error) {
+      updateStatus.textContent = "Son güncelleme: " + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) + " · Otomatik yenilenir";
+    }
+    Promise.all([
+      summaryPromise || NN.api.get("/api/public/summary", { signal: signal }),
+      NN.api.get("/api/public/zones", { signal: signal })
+    ]).then(showData).catch(function (error) {
       if (error && error.name === "AbortError") return;
       clear(summaryBox);
       summaryBox.appendChild(NN.bos("Kampüs özeti yüklenemedi."));
       clear(zoneBox);
       zoneBox.appendChild(NN.bos("Bölgeler yüklenemedi."));
     });
+    NN.canliYenile(summaryBox, function () {
+      return Promise.all([
+        NN.api.get("/api/public/summary", { signal: signal }),
+        NN.api.get("/api/public/zones", { signal: signal })
+      ]).then(function (results) {
+        showData(results);
+        if (!signal || !signal.aborted) loadBest();
+      }).catch(function (error) {
+        if (!signal || !signal.aborted) updateStatus.textContent = "Güncelleme alınamadı; tekrar denenecek.";
+      });
+    }, signal);
 
     [ ["weekday", "Hafta içi"], ["weekend", "Hafta sonu"] ].forEach(function (item) {
       controls.appendChild(NN.el("button", { type: "button", className: "chip", "aria-pressed": String(gun === item[0]), textContent: item[1], onClick: function () { gun = item[0]; loadBest(); } }));

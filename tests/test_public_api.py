@@ -55,6 +55,35 @@ def add_measurements(store, zone, count, *, simulated=1, start="2026-12-01T10:00
         })
 
 
+def test_two_collectors_contribute_to_public_and_admin_views(public_env):
+    from backend.admin_api import _build_admin_snapshot
+
+    config_path, store = public_env
+    config_path.write_text(
+        config_path.read_text(encoding="utf-8").replace('public_data = "simulated"', 'public_data = "real"'),
+        encoding="utf-8",
+    )
+    load_config.cache_clear()
+    config = load_config()
+    zone = config["zones"][0]
+    for collector, latency in (("test-a", 30.0), ("test-b", 70.0)):
+        for _ in range(12):
+            store.insert_measurement({
+                "device_hash": collector, "source": "web", "zone": zone,
+                "timestamp": "2026-12-01T09:00:00+00:00", "is_simulated": 0,
+                "is_verified": 1, "rtt_ms": latency, "loss_pct": 0.0,
+                "down_mbps": 40.0, "up_mbps": 10.0,
+            })
+    clear_public_memory()
+    public_zone = next(item for item in public_zones(request_from()) if item["ad"] == zone)
+    admin = _build_admin_snapshot(config)
+    admin_zone = next(item for item in admin["zone_hour_table"] if item["ad"] == zone)
+    assert public_zone["medyan_gecikme_ms"] == 50.0
+    assert public_zone["veri_turu"] == "real"
+    assert admin["counts"]["real"] == 24
+    assert admin_zone["saatlik_medyan_gecikme_ms"][12] == 50.0
+
+
 def test_public_payloads_allowlisted_and_privacy_filtered(public_env):
     _config_path, store = public_env
     config = load_config()

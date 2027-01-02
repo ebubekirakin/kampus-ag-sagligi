@@ -2,8 +2,15 @@
   "use strict";
   var NN = global.NN;
   var SAAT_ESIKLERI = { rahat: 50, yogun: 150 }; // Gecikme için tek gösterim ölçeği: ms.
-  function render(root) {
-    NN.api.get("/api/admin/overview").then(function (data) {
+  function render(parent) {
+    var root = NN.el("div", { className: "yigin" }, NN.yukleniyor("Genel bakış yükleniyor…"));
+    var status = NN.el("p", { className: "ikincil-not", role: "status" });
+    parent.appendChild(root);
+    parent.appendChild(status);
+    function load() {
+      return NN.api.get("/api/admin/overview").then(function (data) {
+      if (!root.isConnected) return;
+      root.replaceChildren();
       var kpi = data.kpi || {};
       var cards = NN.el("div", { className: "admin-kpi-grid" });
       [["Kampüs skoru", kpi.kampus_skoru], ["Açık sorun", kpi.acik_sorun_sayisi], ["İstatistiksel sapma", kpi.istatistiksel_sapma_sayisi, "Kural teşhisi değildir"], ["Toplam ölçüm", kpi.toplam_olcum], ["Elle doğrulanan", kpi.elle_dogrulanan_sayisi]].forEach(function (item) {
@@ -22,7 +29,15 @@
       root.appendChild(NN.el("h2", { textContent: "Öncelikli sorunlar" }));
       (data.oncelikli_sorunlar || []).slice(0, 3).forEach(function (issue) { root.appendChild(NN.el("section", { className: "kart" }, NN.el("span", { className: "rozet " + (issue.onem === "yuksek" ? "zayif" : "orta"), textContent: issue.onem }), NN.el("strong", { textContent: issue.tur }), NN.el("p", { textContent: issue.bolge_adi }))); });
       root.appendChild(NN.el("a", { href: "#/sorunlar", textContent: "Tüm sorunlar" }));
-    }).catch(function () { root.appendChild(NN.bos("Genel bakış yüklenemedi.")); });
+      status.textContent = "Son güncelleme: " + new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) + " · Otomatik yenilenir";
+      }).catch(function () {
+        if (!root.isConnected) return;
+        if (!root.querySelector(".admin-kpi-grid")) root.replaceChildren(NN.bos("Genel bakış yüklenemedi."));
+        status.textContent = "Güncelleme alınamadı; tekrar denenecek.";
+      });
+    }
+    load();
+    NN.canliYenile(root, load);
   }
   NN.yonetimGenel = { render: render, saatEsikleri: SAAT_ESIKLERI };
   global.NN = NN;
