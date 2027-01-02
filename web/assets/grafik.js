@@ -278,12 +278,109 @@
     return wrap;
   }
 
+  var sectionId = 0;
+  var heatStops = [[0, [220, 38, 38]], [45, [249, 115, 22]], [60, [250, 204, 21]], [78, [74, 222, 128]], [100, [22, 163, 74]]];
+
+  function heatColor(score) {
+    var value = Math.max(0, Math.min(100, Number(score)));
+    for (var i = 1; i < heatStops.length; i += 1) {
+      if (value <= heatStops[i][0]) {
+        var low = heatStops[i - 1], high = heatStops[i];
+        var ratio = (value - low[0]) / (high[0] - low[0]);
+        return "rgb(" + low[1].map(function (channel, j) { return Math.round(channel + ratio * (high[1][j] - channel)); }).join(",") + ")";
+      }
+    }
+    return "rgb(22,163,74)";
+  }
+
+  function binaKesit(result, options) {
+    var opts = options || {}, template = result.sablon;
+    var prefix = "bina-kesit-" + (++sectionId);
+    var floors = template.katlar;
+    var most = Math.max.apply(null, floors.map(function (floor) { return (result.katlar[floor] || []).length; }).concat(1));
+    var width = Math.max(520, 100 + most * 150 + 12);
+    var height = 48 + floors.length * 100 + 12;
+    var svg = svgEl("svg", { viewBox: "0 0 " + width + " " + height, width: width, height: height, class: "bina-kesit-svg", role: "group", "aria-label": template.ad + " kat kesiti" });
+    var defs = svgEl("defs");
+    var filter = svgEl("filter", { id: prefix + "-blur", x: "-40%", y: "-60%", width: "180%", height: "220%" });
+    filter.appendChild(svgEl("feGaussianBlur", { stdDeviation: "13" }));
+    defs.appendChild(filter);
+    var pattern = svgEl("pattern", { id: prefix + "-hatch", width: "8", height: "8", patternUnits: "userSpaceOnUse" });
+    pattern.appendChild(svgEl("rect", { width: "8", height: "8", fill: "#e2e8f0" }));
+    pattern.appendChild(svgEl("path", { d: "M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6", stroke: "#94a3b8", "stroke-width": "1" }));
+    defs.appendChild(pattern);
+    svg.appendChild(defs);
+    svg.appendChild(svgEl("path", { d: "M92 35 L" + ((width + 92) / 2) + " 8 L" + (width - 8) + " 35 Z", fill: "#cbd5e1", stroke: "#475569", "stroke-width": "2" }));
+    var selection = opts.selection || {};
+    function label(parent, x, y, value, size, weight) {
+      parent.appendChild(svgEl("text", { x: x, y: y, "text-anchor": "middle", "font-size": size, "font-weight": weight || "400", fill: "#0f172a", stroke: "#ffffff", "stroke-width": "3", "paint-order": "stroke" }, value));
+    }
+    function lines(text, max) {
+      var words = String(text || "Bölge").split(/\s+/), rows = [""];
+      words.forEach(function (word) {
+        var last = rows.length - 1;
+        if (rows[last] && (rows[last] + " " + word).length > max) rows.push(word);
+        else rows[last] += (rows[last] ? " " : "") + word;
+      });
+      return rows.slice(0, 2).map(function (row) { return row.length > max + 3 ? row.slice(0, max) + "…" : row; });
+    }
+    floors.forEach(function (floor, fi) {
+      var y = 36 + fi * 100, rooms = result.katlar[floor] || [];
+      var basement = floor === "Bodrum Kat";
+      if (basement) svg.appendChild(svgEl("rect", { x: 0, y: y, width: width, height: 100, fill: "#d6cbb9" }));
+      if (floor === "Zemin Kat" || basement) {
+        svg.appendChild(svgEl("line", { x1: 0, y1: basement ? y : y + 100, x2: width, y2: basement ? y : y + 100, stroke: "#78634b", "stroke-width": "3" }));
+      }
+      label(svg, 45, y + 52, floor, 12, "600");
+      if (!rooms.length) {
+        svg.appendChild(svgEl("rect", { x: 94, y: y + 3, width: width - 104, height: 94, rx: 5, fill: "url(#" + prefix + "-hatch)", stroke: "#94a3b8" }));
+        label(svg, (width + 84) / 2, y + 54, "Ölçüm yok", 14, "600");
+        return;
+      }
+      var roomWidth = (width - 104) / rooms.length;
+      rooms.forEach(function (zone, ri) {
+        var x = 94 + ri * roomWidth, measured = zone.skor != null && Number.isFinite(Number(zone.skor));
+        var group = svgEl("g", { role: "button", tabindex: "0", "aria-label": (zone.ad || "Bölge") + ", " + (measured ? "skor " + zone.skor + ", " + (zone.etiket || "") : "Ölçüm yok"), "aria-pressed": String(opts.secili === zone.slug), class: "bina-oda" });
+        var roomId = prefix + "-room-" + fi + "-" + ri;
+        var clip = svgEl("clipPath", { id: roomId });
+        clip.appendChild(svgEl("rect", { x: x + 2, y: y + 3, width: roomWidth - 4, height: 94, rx: 5 }));
+        defs.appendChild(clip);
+        group.appendChild(svgEl("rect", { x: x + 2, y: y + 3, width: roomWidth - 4, height: 94, rx: 5, fill: measured ? heatColor(zone.skor) : "url(#" + prefix + "-hatch)", "fill-opacity": measured ? "0.55" : "1" }));
+        if (measured) {
+          var glow = svgEl("g", { "clip-path": "url(#" + roomId + ")" });
+          glow.appendChild(svgEl("ellipse", { cx: x + roomWidth / 2, cy: y + 48, rx: roomWidth * 0.4, ry: 32, fill: heatColor(zone.skor), filter: "url(#" + prefix + "-blur)" }));
+          group.appendChild(glow);
+        }
+        var border = svgEl("rect", { x: x + 2, y: y + 3, width: roomWidth - 4, height: 94, rx: 5, fill: "none", stroke: opts.secili === zone.slug ? "#0f172a" : "#64748b", "stroke-width": opts.secili === zone.slug ? 4 : 1 });
+        group.appendChild(border);
+        var cx = x + roomWidth / 2;
+        var area = zone.alan || zone.ad;
+        lines(area, Math.max(10, Math.floor(roomWidth / 7))).forEach(function (line, index) { label(group, cx, y + 18 + index * 13, line, 11, "600"); });
+        label(group, cx, y + 61, measured ? Number(zone.skor).toFixed(0) : "—", 23, "700");
+        label(group, cx, y + 82, measured ? (zone.etiket || "Veri yok") : "Ölçüm yok", 12, "600");
+        function select() {
+          if (selection.active) { selection.active.border.setAttribute("stroke-width", "1"); selection.active.border.setAttribute("stroke", "#64748b"); selection.active.group.setAttribute("aria-pressed", "false"); }
+          border.setAttribute("stroke", "#0f172a"); border.setAttribute("stroke-width", "4"); group.setAttribute("aria-pressed", "true");
+          selection.active = { border: border, group: group };
+          if (typeof opts.onSec === "function") opts.onSec(zone);
+        }
+        if (opts.secili === zone.slug) selection.active = { border: border, group: group };
+        group.addEventListener("click", select);
+        group.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); select(); } });
+        group.appendChild(svgEl("title", {}, zone.ad));
+        svg.appendChild(group);
+      });
+    });
+    return svg;
+  }
+
   NN.grafik = {
     halka: halka,
     cizgi: cizgi,
     cubuk: cubuk,
     isiTablosu: isiTablosu,
     kampusPlani: kampusPlani,
+    binaKesit: binaKesit,
   };
   global.NN = NN;
 })(typeof window !== "undefined" ? window : globalThis);
