@@ -61,7 +61,7 @@
     }
     var opts = secenekler || {};
     var w = opts.genislik || 560;
-    var h = opts.yukseklik || 260;
+    var h = Math.max(opts.yukseklik || 260, 260);
     var left = 58, right = w - 24, top = 24, bottom = h - 54;
     var allVals = [];
     for (var s = 0; s < seriler.length; s += 1) {
@@ -91,6 +91,28 @@
     }
     svg.appendChild(svgEl("path", { d: "M" + left + " " + top + " V" + bottom + " H" + right, fill: "none", stroke: "#94a3b8" }));
     var count = (seriler[0].degerler || []).length;
+    if (opts.saatlik && count === 24) {
+      var hourly = seriler[0].degerler;
+      var half = (right - left) / 46;
+      for (var hour = 0; hour < count; hour += 1) {
+        var hx = xAt(hour, count);
+        var start = Math.max(left, hx - half), end = Math.min(right, hx + half);
+        if (threshold && hourly[hour] != null && Number(hourly[hour]) > threshold) {
+          svg.appendChild(svgEl("rect", { x: start, y: top, width: end - start, height: bottom - top, fill: "#fef3c7" }));
+          if (hourly[hour - 1] == null || Number(hourly[hour - 1]) <= threshold) {
+            svg.appendChild(svgEl("text", { x: start + 2, y: top + 11, "font-size": "9", fill: "#92400e" }, "Yoğun"));
+          }
+        }
+        if (hourly[hour] == null) {
+          var missing = svgEl("circle", { cx: hx, cy: bottom - 3, r: 2, fill: "#64748b" });
+          missing.appendChild(svgEl("title", {}, String(hour).padStart(2, "0") + ": veri yok"));
+          svg.appendChild(missing);
+          if (hour === 0 || hourly[hour - 1] != null) {
+            svg.appendChild(svgEl("text", { x: Math.min(hx + 2, right - 36), y: bottom - 9, "font-size": "8", fill: "#475569" }, "veri yok"));
+          }
+        }
+      }
+    }
     var labels = opts.xEtiketler || [];
     var indices = opts.saatlik && count === 24 ? [0, 6, 12, 18, 23] : [];
     if (!indices.length && count) {
@@ -107,6 +129,17 @@
     }
 
     var colors = ["#0f766e", "#4338ca", "#b91c1c"];
+    if (opts.tepeEtiketi && count) {
+      var first = seriler[0].degerler || [];
+      var maxIndex = -1;
+      first.forEach(function (v, i) {
+        if (v != null && (maxIndex < 0 || Number(v) > Number(first[maxIndex]))) maxIndex = i;
+      });
+      if (maxIndex >= 0) {
+        var px = xAt(maxIndex, count), py = yAt(Number(first[maxIndex]));
+        svg.appendChild(svgEl("text", { x: Math.max(left + 4, Math.min(right - 48, px)), y: Math.max(top + 12, py - 8), "font-size": "11", fill: "#0f172a" }, String(first[maxIndex]) + " " + (opts.birim || "")));
+      }
+    }
     for (var si = 0; si < seriler.length; si += 1) {
       var values = seriler[si].degerler || [];
       var segment = [];

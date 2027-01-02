@@ -356,7 +356,8 @@ textarea {
 .admin-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 1rem; }
 .admin-kpi { display: grid; align-content: start; gap: .25rem; }
 .admin-kpi-deger { font-size: 28px; font-weight: 700; line-height: 1.2; }
-.admin-trend-controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.admin-trend-controls { display: grid; grid-template-columns: minmax(0, max-content) repeat(2, minmax(6rem, 1fr)); gap: 1rem; }
+.admin-trend-region { width: 100%; min-width: 0; max-width: 100%; }
 @media (max-width: 640px) { .admin-trend-controls { grid-template-columns: 1fr; } }
 .kampus-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 1rem; }
 .kampus-bina { display: grid; align-content: start; gap: 1rem; }
