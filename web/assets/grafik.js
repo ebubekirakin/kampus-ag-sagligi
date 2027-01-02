@@ -62,7 +62,7 @@
     var opts = secenekler || {};
     var w = opts.genislik || 560;
     var h = Math.max(opts.yukseklik || 260, 260);
-    var left = 58, right = w - 24, top = 24, bottom = h - 54;
+    var left = 58, right = w - (opts.zeminBantlari ? 72 : 24), top = 24, bottom = h - 54;
     var allVals = [];
     for (var s = 0; s < seriler.length; s += 1) {
       var pts = seriler[s].degerler || [];
@@ -84,6 +84,15 @@
     function xAt(index, count) { return count > 1 ? left + index * (right - left) / (count - 1) : left; }
     var svg = svgEl("svg", { viewBox: "0 0 " + w + " " + h, class: "grafik-svg", role: "img", "aria-label": opts.baslik || "Zaman serisi grafiği" });
     svg.appendChild(svgEl("title", {}, opts.baslik || "Zaman serisi grafiği"));
+    if (opts.zeminBantlari && NN.saatEsikleri) {
+      var limits = NN.saatEsikleri;
+      [[0, limits.rahat, "#dcfce7", "Rahat"], [limits.rahat, limits.yogun, "#fef3c7", "Orta"], [limits.yogun, ymax, "#fee2e2", "Yoğun"]].forEach(function (band) {
+        var low = Math.min(ymax, band[0]), high = Math.min(ymax, band[1]);
+        if (high <= low) return;
+        svg.appendChild(svgEl("rect", { x: left, y: yAt(high), width: right - left, height: yAt(low) - yAt(high), fill: band[2] }));
+        svg.appendChild(svgEl("text", { x: right + 5, y: (yAt(high) + yAt(low)) / 2 + 4, "font-size": 11, fill: "#334155" }, band[3]));
+      });
+    }
     for (var tick = 0; tick <= 4; tick += 1) {
       var value = ymax * tick / 4, y = yAt(value);
       svg.appendChild(svgEl("line", { x1: left, y1: y, x2: right, y2: y, stroke: "#e2e8f0" }));
@@ -97,7 +106,7 @@
       for (var hour = 0; hour < count; hour += 1) {
         var hx = xAt(hour, count);
         var start = Math.max(left, hx - half), end = Math.min(right, hx + half);
-        if (threshold && hourly[hour] != null && Number(hourly[hour]) > threshold) {
+        if (!opts.zeminBantlari && threshold && hourly[hour] != null && Number(hourly[hour]) > threshold) {
           svg.appendChild(svgEl("rect", { x: start, y: top, width: end - start, height: bottom - top, fill: "#fef3c7" }));
           if (hourly[hour - 1] == null || Number(hourly[hour - 1]) <= threshold) {
             svg.appendChild(svgEl("text", { x: start + 2, y: top + 11, "font-size": "9", fill: "#92400e" }, "Yoğun"));
@@ -145,7 +154,7 @@
       var segment = [];
       var color = seriler[si].renk || colors[si % colors.length];
       function flush() {
-        if (segment.length > 1) svg.appendChild(svgEl("polyline", { fill: "none", stroke: color, "stroke-width": "2.5", "stroke-dasharray": si % 2 ? "6 4" : "none", points: segment.join(" ") }));
+        if (segment.length > 1) svg.appendChild(svgEl("polyline", { fill: "none", stroke: color, "stroke-width": opts.dogrudan ? "4" : "2.5", "stroke-dasharray": si % 2 ? "6 4" : "none", points: segment.join(" ") }));
         else if (segment.length === 1) {
           var point = segment[0].split(",");
           svg.appendChild(svgEl("circle", { cx: point[0], cy: point[1], r: "3.5", fill: color }));
@@ -163,10 +172,46 @@
         } else segment.push(x.toFixed(1) + "," + py.toFixed(1));
       }
       flush();
-      var lx = left + si * Math.min(160, (right - left) / Math.max(1, seriler.length));
-      svg.appendChild(svgEl("rect", { x: lx - 4, y: h - 25, width: Math.min(145, (right - left) / Math.max(1, seriler.length) - 8), height: 22, rx: 4, fill: "#f8fafc", stroke: "#e2e8f0" }));
-      svg.appendChild(svgEl("line", { x1: lx, y1: h - 12, x2: lx + 22, y2: h - 12, stroke: color, "stroke-width": "3", "stroke-dasharray": si % 2 ? "6 4" : "none" }));
-      svg.appendChild(svgEl("text", { x: lx + 27, y: h - 8, "font-size": "11", fill: "#0f172a" }, seriler[si].etiket || "Seri"));
+      if (!opts.dogrudan) {
+        var lx = left + si * Math.min(160, (right - left) / Math.max(1, seriler.length));
+        svg.appendChild(svgEl("rect", { x: lx - 4, y: h - 25, width: Math.min(145, (right - left) / Math.max(1, seriler.length) - 8), height: 22, rx: 4, fill: "#f8fafc", stroke: "#e2e8f0" }));
+        svg.appendChild(svgEl("line", { x1: lx, y1: h - 12, x2: lx + 22, y2: h - 12, stroke: color, "stroke-width": "3", "stroke-dasharray": si % 2 ? "6 4" : "none" }));
+        svg.appendChild(svgEl("text", { x: lx + 27, y: h - 8, "font-size": "11", fill: "#0f172a" }, seriler[si].etiket || "Seri"));
+      }
+    }
+    if (opts.dogrudan) {
+      function direct(index, value, text, offset, color) {
+        var px = xAt(index, count), py = yAt(value), boxWidth = Math.min(right - left, text.length * 6.2 + 12);
+        var tx = Math.max(left, Math.min(right - boxWidth, px - boxWidth / 2));
+        var ty = Math.max(top + 2, Math.min(bottom - 20, py + offset));
+        svg.appendChild(svgEl("rect", { x: tx, y: ty, width: boxWidth, height: 20, rx: 4, fill: "#ffffff", stroke: color }));
+        svg.appendChild(svgEl("text", { x: tx + 6, y: ty + 14, "font-size": 10, fill: "#0f172a" }, text));
+      }
+      if (opts.zeminBantlari && count) {
+        var values = seriler[0].degerler || [], points = values.map(function (v, i) { return { v: v, i: i }; }).filter(function (p) { return p.v != null && Number.isFinite(Number(p.v)); });
+        if (points.length) {
+          var hi = points.reduce(function (a, b) { return Number(a.v) >= Number(b.v) ? a : b; });
+          var lo = points.reduce(function (a, b) { return Number(a.v) <= Number(b.v) ? a : b; });
+          var highLabel = NN.saatBandi(hi.v) === "yogun" ? saatAraligi(values, hi.i, "yogun") + " yoğun" : "En yüksek";
+          direct(hi.i, hi.v, highLabel + ", en kötü " + hi.v + " " + (opts.birim || ""), 4, "#b45309");
+          direct(lo.i, lo.v, saatText(lo.i) + " en sakin: " + lo.v + " " + (opts.birim || ""), -24, "#15803d");
+        }
+      } else if (opts.xEtiketler && seriler.length === 1) {
+        var daily = seriler[0].degerler.map(function (v, i) { return { v: v, i: i }; })
+          .filter(function (p) { return p.v != null && Number.isFinite(Number(p.v)); });
+        if (daily.length) {
+          var high = daily.reduce(function (a, b) { return Number(a.v) >= Number(b.v) ? a : b; });
+          var low = daily.reduce(function (a, b) { return Number(a.v) <= Number(b.v) ? a : b; });
+          direct(high.i, high.v, "En yüksek " + opts.xEtiketler[high.i] + ": " + high.v + " " + (opts.birim || ""), 4, colors[0]);
+          if (low.i !== high.i) direct(low.i, low.v, "En düşük " + opts.xEtiketler[low.i] + ": " + low.v + " " + (opts.birim || ""), -24, colors[0]);
+        }
+      } else {
+        seriler.forEach(function (series, index) {
+          var values = series.degerler || [], last = values.length - 1;
+          while (last >= 0 && values[last] == null) last -= 1;
+          if (last >= 0) direct(last, values[last], (series.etiket || "Seri") + ": " + values[last] + " " + (opts.birim || ""), -24 - index * 22, colors[index % colors.length]);
+        });
+      }
     }
     return svg;
   }
@@ -215,6 +260,10 @@
     for (var r = 0; r < satirlar.length; r += 1) {
       var tr = NN.el("tr", {}, NN.el("th", { scope: "row", textContent: satirlar[r] }));
       var rowVals = degerler[r] || [];
+      var peakIndex = -1;
+      rowVals.forEach(function (value, index) {
+        if (value != null && Number.isFinite(Number(value)) && (peakIndex < 0 || Number(value) > Number(rowVals[peakIndex]))) peakIndex = index;
+      });
       for (var j = 0; j < sutunlar.length; j += 1) {
         var v = rowVals[j];
         var cls = "isi veri-yok";
@@ -225,7 +274,8 @@
           else if (band === "orta") { cls = "isi orta"; label = "Orta"; }
           else { cls = "isi zayif"; label = "Yoğun"; }
         }
-        tr.appendChild(NN.el("td", {}, NN.el("span", { className: cls, textContent: v === null || v === undefined ? label : String(v) + " (" + label + ")" })));
+        if (j === peakIndex) cls += " en-yogun";
+        tr.appendChild(NN.el("td", {}, NN.el("span", { className: cls, textContent: v === null || v === undefined ? label : String(v) + " (" + label + ")" + (j === peakIndex ? " · En yüksek" : "") })));
       }
       tbody.appendChild(tr);
     }
