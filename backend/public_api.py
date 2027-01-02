@@ -156,7 +156,7 @@ def _build_snapshot(config: dict) -> dict[str, Any]:
     # Önbellekte yalnızca saatlik grafik için gereken alanları tut; cihaz ve ağ
     # tanımlayıcıları bu genel API'nin belleğinde de gereksiz yere kalmasın.
     public_frame = frame[["zone", "rtt_ms", "hour", "is_weekend"]].copy() if not frame.empty else frame
-    return {"veri_turu": data_type, "bolgeler": public_zones, "kampus_skoru": campus_score,
+    return {"veri_turu": data_type, "web_olcum_acik": bool(config.get("web_measure_enabled", False)), "bolgeler": public_zones, "kampus_skoru": campus_score,
             "kampus_durum": campus_status, "kampus_etiket": campus_label,
             "en_iyi_bolge": best["ad"] if best else None, "one_cikanlar": highlights,
             "son_guncelleme": updated, "_frame": public_frame}
@@ -213,7 +213,7 @@ def public_summary(request: Request) -> dict[str, Any]:
     _check_rate_limit(request)
     snapshot = _snapshot()
     return {key: snapshot[key] for key in ("kampus_skoru", "kampus_durum", "kampus_etiket",
-                                           "en_iyi_bolge", "one_cikanlar", "veri_turu", "son_guncelleme")}
+                                           "en_iyi_bolge", "one_cikanlar", "veri_turu", "son_guncelleme", "web_olcum_acik")}
 
 
 def public_zones(request: Request) -> list[dict[str, Any]]:

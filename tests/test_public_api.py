@@ -63,10 +63,11 @@ def test_public_payloads_allowlisted_and_privacy_filtered(public_env):
     zones = public_zones(request_from())
     detail = public_zone_detail(zones[0]["slug"], request_from())
     campus_map = public_campus_map(request_from())
-    allowed_summary = {"kampus_skoru", "kampus_durum", "kampus_etiket", "en_iyi_bolge", "one_cikanlar", "veri_turu", "son_guncelleme"}
+    allowed_summary = {"kampus_skoru", "kampus_durum", "kampus_etiket", "en_iyi_bolge", "one_cikanlar", "veri_turu", "son_guncelleme", "web_olcum_acik"}
     allowed_zone = {"slug", "ad", "bina", "kat", "alan", "skor", "durum", "etiket",
                     "medyan_gecikme_ms", "medyan_indirme_mbps", "medyan_sinyal_dbm", "olcum_kovasi", "veri_turu"}
     assert set(summary) == allowed_summary
+    assert isinstance(summary["web_olcum_acik"], bool)
     assert all(set(zone) == allowed_zone for zone in zones)
     assert len(summary["one_cikanlar"]) in (3, 4)
     assert summary["kampus_durum"] == "iyi"

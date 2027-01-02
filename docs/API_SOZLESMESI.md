@@ -35,11 +35,12 @@ Kampüs skorunu, en iyi bölgeyi, kodla oluşturulan kısa öne çıkanları, ve
     "En yoğun ölçüm katılım saati: 12."
   ],
   "veri_turu": "simulated",
+  "web_olcum_acik": false,
   "son_guncelleme": "2026-12-01 saat 12:00"
 }
 ```
 
-Boş veri durumunda skor ve bölge `null`, `kampus_durum` `veri-yok`, `kampus_etiket` `Veri yok`, öne çıkanlar açıklayıcı metin ve son güncelleme `null` olur.
+`web_olcum_acik`, web ölçümünün etkin olup olmadığını belirten bir boolean değeridir. Boş veri durumunda skor ve bölge `null`, `kampus_durum` `veri-yok`, `kampus_etiket` `Veri yok`, öne çıkanlar açıklayıcı metin ve son güncelleme `null` olur.
 
 ## `GET /api/public/zones`
 
