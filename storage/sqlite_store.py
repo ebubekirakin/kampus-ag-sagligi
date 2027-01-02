@@ -185,7 +185,13 @@ class SQLiteMeasurementStore:
             "is_simulated": 0,
             "verification_method": "server",
         }
-        values = [record.get(col, defaults.get(col)) if record.get(col) is not None else defaults.get(col) if col in defaults else record.get(col) for col in INSERT_COLUMNS]
+        values = []
+        for col in INSERT_COLUMNS:
+            value = record.get(col)
+            # Yalnızca eksik veya None olan alanlarda varsayılanı kullan.
+            if value is None:
+                value = defaults.get(col)
+            values.append(value)
         with self._write_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(sql, values)

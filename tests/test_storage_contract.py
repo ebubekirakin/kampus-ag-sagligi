@@ -32,6 +32,19 @@ class TestStorageContract:
     def test_implements_protocol(self, temp_store: MeasurementStore):
         assert isinstance(temp_store, MeasurementStore)
 
+    def test_defaults_preserve_zero_and_nullable_fields(self, temp_store: MeasurementStore):
+        temp_store.insert_measurement({
+            "device_hash": "test-device", "zone": "Test bölgesi",
+            "timestamp": "2026-01-02T12:00:00+00:00",
+            "source": None, "ssid": None, "rssi_dbm": None,
+            "loss_pct": 0, "is_verified": 0,
+        })
+        row = temp_store.fetch_measurements(limit=1)[0]
+        assert row["source"] == "desktop"
+        assert row["ssid"] is None and row["rssi_dbm"] is None
+        assert row["loss_pct"] == 0 and row["is_verified"] == 0
+        assert row["verification_method"] == "server"
+
     def test_insert_and_fetch_measurements(self, temp_store: MeasurementStore):
         record = {
             "device_hash": "hash-abc",
