@@ -59,6 +59,13 @@ def test_local_hostname_labels_in_node():
     assert json.loads(result.stdout) == [True, True, True, True, True, False, False, False]
 
 
+def test_measurement_labels_explain_server_scope():
+    source = (BASE_DIR / "web" / "assets" / "ogrenci-olc.js").read_text(encoding="utf-8")
+    assert "Yerel test sonucu (gerçek ağ ölçümü değildir)" in source
+    assert "Bu ölçüm yalnızca bu sunucuyla aranızdaki bağlantıyı ölçer; internet hızı değildir." in source
+    assert "Gecikme (sunucuya)" in source
+
+
 def test_fake_fetch_measurement_flow_and_result_rendering():
     node = shutil.which("node")
     if not node:

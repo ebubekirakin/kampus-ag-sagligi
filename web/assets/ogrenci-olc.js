@@ -225,7 +225,7 @@
       clear(root);
       var local = yerelSayfa();
       root.appendChild(NN.el("h2", { textContent: "Bağlantını ölç" }));
-      if (local) root.appendChild(NN.bos("Bu sayfa bilgisayarında çalışan sunucuya bağlı. Ölçüm yalnızca bilgisayarının kendi içinde yapılır, gerçek internet veya Wi-Fi hızını göstermez. Gerçek ölçüm için sunucuya başka bir cihazdan ağ üzerinden bağlan."));
+      if (local) root.appendChild(NN.el("p", { className: "kart olc-aciklama", role: "note", textContent: "Bu sayfa bilgisayarında çalışan sunucuya bağlı. Ölçüm yalnızca bilgisayarının kendi içinde yapılır, gerçek internet veya Wi-Fi hızını göstermez. Gerçek ölçüm için sunucuya başka bir cihazdan ağ üzerinden bağlan." }));
       var zoneSelect = NN.el("select", { "aria-label": "Ölçüm bölgesi" });
       zones.forEach(function (zone) {
         zoneSelect.appendChild(NN.el("option", { value: zone.slug, textContent: zone.ad }));
