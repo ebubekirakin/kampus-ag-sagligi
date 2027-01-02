@@ -238,6 +238,7 @@
       var consent = NN.el("input", { type: "checkbox", disabled: local });
       var consentLabel = NN.el("label", { className: "olc-onay" }, consent, NN.el("span", { textContent: "Ölçümün anonim olarak kaydedilmesini kabul ediyorum" }));
       root.appendChild(consentLabel);
+      root.appendChild(NN.el("p", { className: "ikincil-not", textContent: "İşaretlemezsen ölçüm yine yapılır ama kaydedilmez." }));
       root.appendChild(NN.el("p", { className: "kart olc-aciklama", textContent: "Bu ölçüm tarayıcından sunucuya gecikme ve hızı ölçer. Sinyal gücü ve modem bilgisi tarayıcıdan alınamaz." }));
       var status = NN.el("p", { role: "status", className: "olc-sonuc-mesaj" });
       root.appendChild(status);

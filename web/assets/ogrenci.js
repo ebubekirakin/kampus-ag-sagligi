@@ -145,9 +145,12 @@
     if (!govde) return;
     _temizle(govde);
     _guncelleRozet("loading");
+    var measureLink = document.querySelector('nav.alt-nav a[data-rota="olc"]');
+    if (measureLink) measureLink.hidden = true;
     var summaryPromise = _fetchJson("/api/public/summary", signal)
       .then(function (data) {
         if (!signal.aborted) _guncelleRozet(data && data.veri_turu);
+        if (!signal.aborted && measureLink) measureLink.hidden = !(data && data.web_olcum_acik);
         return data;
       })
       .catch(function (err) {
@@ -185,8 +188,17 @@
     }
 
     if (rota.ad === "olc" && NN.olc && typeof NN.olc.render === "function") {
-      summaryPromise.catch(function () {});
-      NN.olc.render(govde, signal);
+      govde.appendChild(NN.yukleniyor());
+      summaryPromise.then(function (data) {
+        if (signal.aborted) return;
+        _temizle(govde);
+        if (data && data.web_olcum_acik) NN.olc.render(govde, signal);
+        else govde.appendChild(NN.bos("Web ölçümü bu sunucuda kapalı"));
+      }).catch(function (error) {
+        if (signal.aborted) return;
+        _temizle(govde);
+        _hataKutusuGoster(govde, error);
+      });
       return;
     }
 

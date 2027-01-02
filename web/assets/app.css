@@ -655,3 +655,4 @@ textarea {
     transform: none;
   }
 }
+.alt-nav a[hidden] { display: none !important; }

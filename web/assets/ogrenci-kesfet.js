@@ -116,13 +116,20 @@
     hour.value = String(saat);
     hour.addEventListener("change", function () { saat = Number(hour.value); loadBest(); });
     controls.appendChild(hour);
+    function addMeasureLink() {
+      Promise.resolve(summaryPromise).then(function (summary) {
+        if ((!signal || !signal.aborted) && summary && summary.web_olcum_acik) {
+          bestBox.appendChild(NN.el("a", { className: "dugme-ikincil", href: "#/olc", textContent: "Bağlantımı ölç" }));
+        }
+      }).catch(function () {});
+    }
     function loadBest() {
       NN.api.get("/api/public/best-spot?day=" + encodeURIComponent(gun) + "&hour=" + encodeURIComponent(saat), { signal: signal })
         .then(function (spot) {
           while (bestBox.children.length > 1) bestBox.removeChild(bestBox.lastChild);
           if (!spot) {
             bestBox.appendChild(NN.bos("Bu saat için yeterli veri yok"));
-            bestBox.appendChild(NN.el("a", { className: "dugme-ikincil", href: "#/olc", textContent: "Bağlantımı ölç" }));
+            addMeasureLink();
             return;
           }
           bestBox.appendChild(NN.el("div", { className: "satir-sar" },
@@ -132,7 +139,7 @@
           ));
           bestBox.appendChild(NN.el("p", { textContent: "Tahmini gecikme: " + spot.tahmini_gecikme_ms + " ms" }));
           bestBox.appendChild(NN.el("a", { className: "dugme-ikincil kesfet-hero-detay", href: "#/bolge/" + encodeURIComponent(spot.slug), textContent: "Detay" }));
-          bestBox.appendChild(NN.el("a", { className: "dugme-ikincil", href: "#/olc", textContent: "Bağlantımı ölç" }));
+          addMeasureLink();
         }).catch(function (error) {
           if (error && error.name === "AbortError") return;
           while (bestBox.children.length > 1) bestBox.removeChild(bestBox.lastChild);
