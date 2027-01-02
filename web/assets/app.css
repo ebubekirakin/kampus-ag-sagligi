@@ -353,6 +353,9 @@ textarea {
 .kesfet-bolge.durum-zayif .kesfet-ilerleme { accent-color: #991b1b; }
 
 .tema-yonetim .admin-top { display: flex; align-items: center; gap: 1rem; padding: 1rem; }
+.admin-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 1rem; }
+.admin-kpi { display: grid; align-content: start; gap: .25rem; }
+.admin-kpi-deger { font-size: 28px; font-weight: 700; line-height: 1.2; }
 .tema-yonetim .admin-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 1rem; }
 .tema-yonetim .admin-nav { display: grid; align-content: start; gap: .5rem; padding: .75rem; border-radius: 16px; background: #0f172a; }
 .tema-yonetim .admin-nav a { display: flex; align-items: center; min-height: 44px; padding: .75rem; border-radius: 12px; color: #e6edf7; text-decoration: none; }

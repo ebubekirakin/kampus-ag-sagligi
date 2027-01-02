@@ -5,8 +5,14 @@
   function render(root) {
     NN.api.get("/api/admin/overview").then(function (data) {
       var kpi = data.kpi || {};
-      var cards = NN.el("div", { className: "kesfet-grid" });
-      [["Kampüs skoru", kpi.kampus_skoru], ["Açık sorun", kpi.acik_sorun_sayisi], ["İstatistiksel sapma", kpi.istatistiksel_sapma_sayisi], ["Toplam ölçüm", kpi.toplam_olcum], ["Elle doğrulanan", kpi.elle_dogrulanan_sayisi]].forEach(function (item) { cards.appendChild(NN.el("section", { className: "kart", textContent: item[0] + ": " + (item[1] == null ? "—" : item[1]) })); });
+      var cards = NN.el("div", { className: "admin-kpi-grid" });
+      [["Kampüs skoru", kpi.kampus_skoru], ["Açık sorun", kpi.acik_sorun_sayisi], ["İstatistiksel sapma", kpi.istatistiksel_sapma_sayisi, "Kural teşhisi değildir"], ["Toplam ölçüm", kpi.toplam_olcum], ["Elle doğrulanan", kpi.elle_dogrulanan_sayisi]].forEach(function (item) {
+        var card = NN.el("section", { className: "kart admin-kpi" },
+          NN.el("span", { className: "ikincil-not", textContent: item[0] }),
+          NN.el("strong", { className: "admin-kpi-deger", textContent: item[1] == null ? "—" : item[1] }));
+        if (item[2]) card.appendChild(NN.el("span", { className: "ikincil-not", textContent: item[2] }));
+        cards.appendChild(card);
+      });
       root.appendChild(cards);
       var rows = data.bolge_saat_tablosu || [];
       var hours = [6, 9, 12, 15, 18, 21];
