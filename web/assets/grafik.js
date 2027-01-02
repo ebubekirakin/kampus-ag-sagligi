@@ -203,29 +203,41 @@
     if (!binalar || !binalar.length) {
       return NN.bos ? NN.bos("Kampüs planı için bölge yok.") : document.createTextNode("Kampüs planı için bölge yok.");
     }
-    var wrap = NN.el("div", { className: "izgara" });
+    function floorRank(name) {
+      var text = String(name || "").toLocaleLowerCase("tr");
+      if (text.indexOf("bodrum") !== -1) return -100;
+      if (text.indexOf("zemin") !== -1 || text.indexOf("giriş") !== -1) return 0;
+      var number = text.match(/-?\d+/);
+      return number ? Number(number[0]) : -1;
+    }
+    var wrap = NN.el("div", { className: "kampus-plan-grid" });
     for (var i = 0; i < binalar.length; i += 1) {
       var bina = binalar[i];
-      var card = NN.el("section", { className: "kart yigin" }, NN.el("h3", { textContent: bina.bina }));
-      var katlar = bina.katlar || [];
+      var card = NN.el("section", { className: "kart kampus-bina" }, NN.el("h3", { textContent: bina.ad || "Bina" }));
+      var katlar = (bina.katlar || []).slice().sort(function (a, b) { return floorRank(b.ad) - floorRank(a.ad); });
       for (var k = 0; k < katlar.length; k += 1) {
         var kat = katlar[k];
-        var row = NN.el("div", { className: "satir-sar" }, NN.el("span", { className: "ikincil-not", textContent: kat.kat }));
+        var row = NN.el("section", { className: "kampus-kat" }, NN.el("h4", { textContent: kat.ad || "Kat" }));
+        var tiles = NN.el("div", { className: "kampus-karolar" });
         var bolgeler = kat.bolgeler || [];
         for (var b = 0; b < bolgeler.length; b += 1) {
           (function (bolge) {
             var info = NN.durum ? NN.durum(bolge.skor, bolge.durum) : { etiket: "Veri yok", sinif: "rozet veri-yok" };
             var btn = NN.el("button", {
               type: "button",
-              className: info.sinif,
-              textContent: bolge.ad + " (" + info.etiket + ")",
+              className: "kampus-karo " + (info.durum || "veri-yok"),
               onClick: function () {
                 if (typeof onSec === "function") onSec(bolge);
               },
             });
-            row.appendChild(btn);
+            var area = String(bolge.ad || "Bölge").replace(String(bina.ad || ""), "").replace(String(kat.ad || ""), "").trim() || bolge.ad;
+            btn.appendChild(NN.el("strong", { className: "kampus-karo-skor", textContent: bolge.skor == null ? "—" : Number(bolge.skor).toFixed(0) }));
+            btn.appendChild(NN.el("span", { textContent: info.etiket }));
+            btn.appendChild(NN.el("span", { className: "kampus-karo-ad", textContent: area }));
+            tiles.appendChild(btn);
           })(bolgeler[b]);
         }
+        row.appendChild(tiles);
         card.appendChild(row);
       }
       wrap.appendChild(card);

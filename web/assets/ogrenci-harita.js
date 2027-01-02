@@ -7,17 +7,24 @@
     NN.api.get("/api/public/campus-map", { signal: signal }).then(function (data) {
       while (root.firstChild) root.removeChild(root.firstChild);
       if (!data || !data.binalar || !data.binalar.length) { root.appendChild(NN.bos("Kampüs planında gösterilecek veri yok.")); return; }
-      var selected = NN.el("section", { className: "kart yigin", "aria-live": "polite" });
+      var selected = NN.el("section", { className: "kampus-secili", "aria-live": "polite" }, NN.bos("Bir bölgeye dokun"));
       function choose(zone) {
         while (selected.firstChild) selected.removeChild(selected.firstChild);
         selected.appendChild(NN.el("h2", { textContent: zone.ad }));
-        selected.appendChild(NN.el("p", { textContent: zone.skor == null ? "Veri yetersiz" : "Skor: " + Number(zone.skor).toFixed(1) }));
+        selected.appendChild(NN.el("p", { textContent: zone.skor == null ? "Veri yok" : "Skor: " + Number(zone.skor).toFixed(1) }));
         selected.appendChild(NN.el("span", { className: "rozet " + zone.durum, textContent: NN.durum(zone.skor, zone.durum).etiket }));
         selected.appendChild(NN.el("a", { className: "dugme-ikincil", href: "#/bolge/" + encodeURIComponent(zone.slug), textContent: "Detay" }));
+        selected.appendChild(NN.el("a", { className: "dugme", href: "#/olc", textContent: "Bağlantımı ölç" }));
       }
       root.appendChild(NN.grafik.kampusPlani(data.binalar, choose));
       root.appendChild(selected);
-      root.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Renk açıklaması: İyi · Orta · Zayıf · Veri yetersiz" }));
+      var legend = NN.el("div", { className: "kampus-lejant", "aria-label": "Renk açıklaması" });
+      [["iyi", "İyi 75+"], ["orta", "Orta 50–75"], ["zayif", "Zayıf 50 altı"], ["veri-yok", "Veri yok"]].forEach(function (item) {
+        legend.appendChild(NN.el("span", { className: "kampus-lejant-ogesi" },
+          NN.el("span", { className: "kampus-renk-kare " + item[0], "aria-hidden": "true" }),
+          NN.el("span", { textContent: item[1] })));
+      });
+      root.appendChild(legend);
       root.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Şematik plan, ölçeksiz" }));
     }).catch(function (error) {
       if (error && error.name === "AbortError") return;
