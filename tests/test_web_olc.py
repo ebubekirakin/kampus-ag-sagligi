@@ -44,6 +44,21 @@ def test_measurement_calculations_in_node_when_available():
     assert values["up_mbps"] == pytest.approx(2.097152)
 
 
+def test_local_hostname_labels_in_node():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js yok; yerel adres etiketleri doğrulanamadı.")
+    script_path = BASE_DIR / "web" / "assets" / "ogrenci-olc.js"
+    harness = (
+        'global.NN = {}; require(process.argv[1]); '
+        'process.stdout.write(JSON.stringify(["127.0.0.1","localhost","::1","[::1]","0.0.0.0",'
+        '"192.168.1.2","10.0.0.2","example.test"].map(NN.olc.yerelMi)));'
+    )
+    result = subprocess.run([node, "-e", harness, str(script_path)], capture_output=True, text=True, timeout=5)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [True, True, True, True, True, False, False, False]
+
+
 def test_fake_fetch_measurement_flow_and_result_rendering():
     node = shutil.which("node")
     if not node:

@@ -6,6 +6,14 @@
   var DOWNLOAD_KB = 512;
   var UPLOAD_BYTES = 256 * 1024;
 
+  function yerelMi(hostname) {
+    return ["127.0.0.1", "localhost", "::1", "[::1]", "0.0.0.0"].indexOf(String(hostname || "").toLowerCase()) !== -1;
+  }
+
+  function yerelSayfa() {
+    return yerelMi(global.location && global.location.hostname);
+  }
+
   function clear(node) {
     while (node.firstChild) node.removeChild(node.firstChild);
   }
@@ -136,9 +144,10 @@
 
   function resultView(root, result, zone, savedMessage, onAgain) {
     clear(root);
-    root.appendChild(NN.el("h2", { textContent: "Ölçüm sonucu" }));
+    var local = yerelSayfa();
+    root.appendChild(NN.el("h2", { textContent: local ? "Yerel test sonucu (gerçek ağ ölçümü değildir)" : "Ölçüm sonucu" }));
     var bars = [
-      ["Gecikme", result.rtt_ms, "ms", 500],
+      ["Gecikme (sunucuya)", result.rtt_ms, "ms", 500],
       ["İndirme", result.down_mbps, "Mbps", 100],
       ["Yükleme", result.up_mbps, "Mbps", 100],
     ].map(function (item) {
@@ -155,9 +164,9 @@
     var barBox = NN.el("div", { className: "olc-sonuc-cubuklar" });
     bars.forEach(function (bar) { barBox.appendChild(bar); });
     root.appendChild(NN.el("section", { className: "kart olc-sonuc" },
-      NN.el("div", { className: "olc-gecikme-halka", role: "img", "aria-label": "Gecikme " + (result.rtt_ms == null ? "alınamadı" : result.rtt_ms.toFixed(1) + " milisaniye") },
+      NN.el("div", { className: "olc-gecikme-halka", role: "img", "aria-label": "Sunucuya gecikme " + (result.rtt_ms == null ? "alınamadı" : result.rtt_ms.toFixed(1) + " milisaniye") },
         NN.el("strong", { textContent: result.rtt_ms == null ? "—" : result.rtt_ms.toFixed(1) }),
-        NN.el("span", { textContent: "ms gecikme" })
+        NN.el("span", { textContent: "ms sunucuya gecikme" })
       ),
       barBox
     ));
@@ -167,8 +176,9 @@
     if (zone && zone.medyan_indirme_mbps != null) {
       comparison += " · Bölge medyan indirme hızı " + Number(zone.medyan_indirme_mbps).toFixed(1) + " Mbps";
     }
-    root.appendChild(NN.el("p", { className: "kart", textContent: comparison }));
+    if (!local) root.appendChild(NN.el("p", { className: "kart", textContent: comparison }));
     root.appendChild(NN.el("p", { className: "olc-sonuc-mesaj", role: "status", textContent: savedMessage }));
+    root.appendChild(NN.el("p", { className: "ikincil-not", textContent: "Bu ölçüm yalnızca bu sunucuyla aranızdaki bağlantıyı ölçer; internet hızı değildir." }));
     var actions = NN.el("div", { className: "satir-sar" });
     actions.appendChild(NN.el("button", { className: "dugme-ikincil", type: "button", textContent: "Tekrar ölç", onClick: onAgain }));
     actions.appendChild(NN.el("a", { className: "dugme-ikincil", href: "#/kesfet", textContent: "Keşfet'e dön" }));
@@ -213,7 +223,9 @@
 
     function showForm(zones, previousSlug) {
       clear(root);
+      var local = yerelSayfa();
       root.appendChild(NN.el("h2", { textContent: "Bağlantını ölç" }));
+      if (local) root.appendChild(NN.bos("Bu sayfa bilgisayarında çalışan sunucuya bağlı. Ölçüm yalnızca bilgisayarının kendi içinde yapılır, gerçek internet veya Wi-Fi hızını göstermez. Gerçek ölçüm için sunucuya başka bir cihazdan ağ üzerinden bağlan."));
       var zoneSelect = NN.el("select", { "aria-label": "Ölçüm bölgesi" });
       zones.forEach(function (zone) {
         zoneSelect.appendChild(NN.el("option", { value: zone.slug, textContent: zone.ad }));
@@ -223,7 +235,7 @@
       zoneField.appendChild(zoneSelect);
       root.appendChild(zoneField);
 
-      var consent = NN.el("input", { type: "checkbox" });
+      var consent = NN.el("input", { type: "checkbox", disabled: local });
       var consentLabel = NN.el("label", { className: "olc-onay" }, consent, NN.el("span", { textContent: "Ölçümün anonim olarak kaydedilmesini kabul ediyorum" }));
       root.appendChild(consentLabel);
       root.appendChild(NN.el("p", { className: "kart olc-aciklama", textContent: "Bu ölçüm tarayıcından sunucuya gecikme ve hızı ölçer. Sinyal gücü ve modem bilgisi tarayıcıdan alınamaz." }));
@@ -261,7 +273,7 @@
           result = await runMeasurements(controller.signal, steps.update);
           var zone = zones.find(function (item) { return item.slug === zoneSelect.value; }) || null;
           var message = "Ölçümün kaydedilmedi.";
-          if (consent.checked && (result.rtt_ms != null || result.down_mbps != null || result.up_mbps != null)) {
+          if (!local && consent.checked && (result.rtt_ms != null || result.down_mbps != null || result.up_mbps != null)) {
             try {
               var saved = await request("/api/public/measure/submit", {
                 method: "POST",
@@ -289,6 +301,6 @@
     }
   }
 
-  NN.olc = { hesapla: hesapla, runMeasurements: runMeasurements, errorMessage: errorMessage, renderResult: resultView, render: render };
+  NN.olc = { hesapla: hesapla, yerelMi: yerelMi, runMeasurements: runMeasurements, errorMessage: errorMessage, renderResult: resultView, render: render };
   global.NN = NN;
 })(typeof window !== "undefined" ? window : globalThis);
