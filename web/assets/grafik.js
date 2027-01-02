@@ -61,13 +61,13 @@
     }
     var opts = secenekler || {};
     var w = opts.genislik || 560;
-    var h = opts.yukseklik || 220;
-    var pad = 36;
+    var h = opts.yukseklik || 260;
+    var left = 58, right = w - 24, top = 24, bottom = h - 54;
     var allVals = [];
     for (var s = 0; s < seriler.length; s += 1) {
       var pts = seriler[s].degerler || [];
       for (var p = 0; p < pts.length; p += 1) {
-        if (pts[p] !== null && pts[p] !== undefined) {
+        if (pts[p] !== null && pts[p] !== undefined && Number.isFinite(Number(pts[p]))) {
           allVals.push(Number(pts[p]));
         }
       }
@@ -75,36 +75,65 @@
     if (!allVals.length) {
       return NN.bos ? NN.bos("Grafik için ölçüm yok.") : document.createTextNode("Grafik için ölçüm yok.");
     }
-    var ymax = opts.ymax || Math.max.apply(null, allVals) || 1;
+    var peak = Math.max.apply(null, allVals);
+    var threshold = typeof opts.esik === "number" && opts.esik > 0 ? opts.esik : null;
+    var upper = Math.max(peak, threshold || 0, 1) * 1.1;
+    var stepSize = Math.pow(10, Math.floor(Math.log10(upper))) / 10;
+    var ymax = threshold && peak > threshold * 3 ? threshold * 3 : Math.ceil(upper / stepSize) * stepSize;
+    function yAt(value) { return bottom - Math.max(0, Math.min(ymax, value)) / ymax * (bottom - top); }
+    function xAt(index, count) { return count > 1 ? left + index * (right - left) / (count - 1) : left; }
     var svg = svgEl("svg", { viewBox: "0 0 " + w + " " + h, class: "grafik-svg", role: "img", "aria-label": opts.baslik || "Zaman serisi grafiği" });
     svg.appendChild(svgEl("title", {}, opts.baslik || "Zaman serisi grafiği"));
-    svg.appendChild(svgEl("path", { d: "M" + pad + " 16 V" + (h - pad) + " H" + (w - 16), fill: "none", stroke: "#94a3b8" }));
-
-    if (typeof opts.esik === "number") {
-      var ey = h - pad - ((opts.esik / ymax) * (h - pad - 20));
-      svg.appendChild(svgEl("line", { x1: pad, y1: ey.toFixed(1), x2: w - 16, y2: ey.toFixed(1), stroke: "#b91c1c", "stroke-dasharray": "4 4" }));
+    for (var tick = 0; tick <= 4; tick += 1) {
+      var value = ymax * tick / 4, y = yAt(value);
+      svg.appendChild(svgEl("line", { x1: left, y1: y, x2: right, y2: y, stroke: "#e2e8f0" }));
+      svg.appendChild(svgEl("text", { x: left - 6, y: y + 4, "text-anchor": "end", "font-size": "10", fill: "#475569" }, String(Number(value.toFixed(1))) + (opts.birim ? " " + opts.birim : "")));
+    }
+    svg.appendChild(svgEl("path", { d: "M" + left + " " + top + " V" + bottom + " H" + right, fill: "none", stroke: "#94a3b8" }));
+    var count = (seriler[0].degerler || []).length;
+    var labels = opts.xEtiketler || [];
+    var indices = opts.saatlik && count === 24 ? [0, 6, 12, 18, 23] : [];
+    if (!indices.length && count) {
+      for (var t = 0; t < Math.min(count, 5); t += 1) indices.push(Math.round(t * (count - 1) / Math.max(1, Math.min(count, 5) - 1)));
+    }
+    indices.forEach(function (index) {
+      var label = opts.saatlik ? String(index).padStart(2, "0") : String(labels[index] == null ? index + 1 : labels[index]);
+      svg.appendChild(svgEl("text", { x: xAt(index, count), y: bottom + 17, "text-anchor": "middle", "font-size": "11", fill: "#475569" }, label));
+    });
+    if (threshold) {
+      var ey = yAt(threshold);
+      svg.appendChild(svgEl("line", { x1: left, y1: ey, x2: right, y2: ey, stroke: "#b91c1c", "stroke-dasharray": "4 4" }));
+      svg.appendChild(svgEl("text", { x: right - 3, y: Math.max(top + 11, ey - 4), "text-anchor": "end", "font-size": "10", fill: "#991b1b" }, "Yoğun eşik: " + threshold + " " + (opts.birim || "")));
     }
 
     var colors = ["#0f766e", "#4338ca", "#b91c1c"];
     for (var si = 0; si < seriler.length; si += 1) {
       var values = seriler[si].degerler || [];
-      var coords = [];
-      var step = values.length > 1 ? (w - pad - 24) / (values.length - 1) : 0;
+      var segment = [];
+      var color = seriler[si].renk || colors[si % colors.length];
+      function flush() {
+        if (segment.length > 1) svg.appendChild(svgEl("polyline", { fill: "none", stroke: color, "stroke-width": "2.5", "stroke-dasharray": si % 2 ? "6 4" : "none", points: segment.join(" ") }));
+        else if (segment.length === 1) {
+          var point = segment[0].split(",");
+          svg.appendChild(svgEl("circle", { cx: point[0], cy: point[1], r: "3.5", fill: color }));
+        }
+        segment = [];
+      }
       for (var vi = 0; vi < values.length; vi += 1) {
-        if (values[vi] === null || values[vi] === undefined) continue;
-        var x = pad + vi * step;
-        var y = h - pad - ((Number(values[vi]) / ymax) * (h - pad - 20));
-        coords.push(x.toFixed(1) + "," + y.toFixed(1));
+        if (values[vi] == null || !Number.isFinite(Number(values[vi]))) { flush(); continue; }
+        var x = xAt(vi, values.length), actual = Number(values[vi]), py = yAt(actual);
+        if (actual > ymax) {
+          flush();
+          var marker = svgEl("polygon", { points: x + "," + top + " " + (x - 5) + "," + (top + 9) + " " + (x + 5) + "," + (top + 9), fill: color });
+          marker.appendChild(svgEl("title", {}, String(actual) + " " + (opts.birim || "")));
+          svg.appendChild(marker);
+        } else segment.push(x.toFixed(1) + "," + py.toFixed(1));
       }
-      if (coords.length > 1) {
-        svg.appendChild(svgEl("polyline", {
-          fill: "none",
-          stroke: seriler[si].renk || colors[si % colors.length],
-          "stroke-width": "2.5",
-          "stroke-dasharray": si % 2 === 1 ? "6 4" : "",
-          points: coords.join(" "),
-        }));
-      }
+      flush();
+      var lx = left + si * Math.min(160, (right - left) / Math.max(1, seriler.length));
+      svg.appendChild(svgEl("rect", { x: lx - 4, y: h - 25, width: Math.min(145, (right - left) / Math.max(1, seriler.length) - 8), height: 22, rx: 4, fill: "#f8fafc", stroke: "#e2e8f0" }));
+      svg.appendChild(svgEl("line", { x1: lx, y1: h - 12, x2: lx + 22, y2: h - 12, stroke: color, "stroke-width": "3", "stroke-dasharray": si % 2 ? "6 4" : "none" }));
+      svg.appendChild(svgEl("text", { x: lx + 27, y: h - 8, "font-size": "11", fill: "#0f172a" }, seriler[si].etiket || "Seri"));
     }
     return svg;
   }
